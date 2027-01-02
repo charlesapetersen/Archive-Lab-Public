@@ -1,424 +1,305 @@
-# Reading Historical Sources with AI: A Practical Guide for Historians
+# Reading Historical Sources with AI
 
-*A plain-language introduction to how Archive Processor reads historical scans, what still goes wrong, and how to pick the right reader for your collection.*
+Optical character recognition (OCR) gives you searchable text from a scan.
+For historical sources, treat that text as a working aid and keep the scan at
+hand. How well a reader works depends on the script, date, condition and layout
+of the page. A reader that does well on clear print can fail on a faint
+letter or a dense register from the same collection.
 
-> **Last updated December 26, 2026.** Published studies document recurring errors in historical OCR. Use the dated ArchiveOCRBench results below to see how specific readers performed on archival material closer to yours.
+[ArchiveOCRBench](../ArchiveOCRBench/public/index.html) compares readers across
+historical materials. The Archive Processor catalog contained **980 benchmark
+groups and 40 managed local reader options on December 29, 2026**; the
+failure-mode and script routing guidance below synthesizes **977 active scored
+groups** (962 sealed extension groups plus 15 groups from the 895-page public
+baseline). The Atlas shows the current benchmark coverage.
 
-For full benchmark tables and citations behind the numbers below, see [ArchiveOCRBench](../ArchiveOCRBench/public/index.html) and the External Historical OCR Benchmark Survey (internal ArchiveOCRBench measurement record). Character similarity (NES) compares characters in sequence. Word F1 measures word overlap without accounting for order.
+## Six errors to look for
 
----
+1. **Silent modernization.** A reader can turn *publick* into *public*, expand
+   an abbreviation, or replace a rare surname with a familiar one. For a
+   quotation, check the spelling, punctuation and abbreviations on the scan.
+2. **Invented or unfinished text.** On faded ink, bleed-through or a blank
+   page, an AI reader can invent a plausible sentence or repeat the same
+   phrase until it hits its output limit (see [Local VLM repetition loops and
+   reader-switching rescue](#local-vlm-repetition-loops-and-reader-switching-rescue)).
+   Check the share of pages that return usable text and inspect suspiciously
+   short or repetitive replies.
+3. **Mixed-up reading order.** A reader can recognize words but join columns
+   from different articles, drop marginal notes, or insert running headers
+   into the body (see [Reading-order and convention
+   diagnostics](#reading-order-and-convention-diagnostics)). Compare the order
+   with the scan and try reading separate regions if the whole-page result
+   merges them.
+4. **Wrong script or writing direction.** A reader may substitute familiar
+   letters or rearrange vertical lines. Look at the letters themselves before
+   comparing accuracy across languages. One language can be written in
+   several scripts.
+5. **Misaligned tables.** A ledger can contain all the right numbers in the
+   wrong rows. Follow a name across its entire row and check dates, units and
+   amounts. For structured extraction, compare the extracted cells with the
+   original table.
+6. **Different transcription conventions.** A diplomatic transcription
+   preserves the wording and spelling of the original. An edited or normalized
+   transcription may expand abbreviations or modernize spelling. Decide which
+   you need before judging a reader against an edition.
 
-## Why historical pages behave differently from modern PDFs
+## Choose a reader in Archive Processor
 
-Older OCR tools (such as classic Tesseract or built-in OS text recognition) read one line or letter shape at a time. They are fast, free, and predictable on clean 20th-century print—but they break down on faded ink, bleed-through, multi-column newspapers, vertical scripts, and historical handwriting.
+Use the **Setup Wizard** to identify the language, script, dates and kinds of
+pages in your collection. Try the suggested reader on representative pages
+before applying it to the full collection.
 
-Modern **Vision-Language Models (VLMs)**—both the local models Archive Processor can run on your Mac (`Qwen3.5 9B`, `LightOnOCR-3 4B`) and cloud models (`Gemini`, `Claude`, `GPT`)—look at the whole page image and use language knowledge to decipher damaged print and cursive handwriting. That makes them dramatically better on hard archival sources, **but it also introduces a new family of errors** that historians need to recognize.
+| Material | What to try |
+|---|---|
+| Clear Latin-script print or typescript | Start with a built-in local reader such as Indra Tiny for printed Latin or Apple Vision. Check known words and names. |
+| Degraded print or mixed handwriting | Pilot a downloaded general-purpose local reader. If local results miss important text and you can send the scans to a provider, compare a cloud reader on the same pages. |
+| Newspapers, registers and forms | Try a reader that handles the page layout. Check column order and row alignment before relying on search or extracting data. |
+| Historical handwriting or uncommon scripts | Look for a reader tested on the same script, period and kind of writing (see the script boundary table below). A specialist trained on similar material is worth a pilot. Check its licence and whether the reported evaluation used separate pages. |
 
----
+Indra Tiny is bundled. LightOnOCR-3 4B, OvisOCR3, PaddleOCR-VL 1.8 and full
+Indra OCR 1.2 are among the managed local options you can install in the app.
+Availability depends on the Mac, the reader's memory needs and any licence terms
+for the download. Readers listed in the Atlas as research experiments may
+require separate software. Apple Vision is one built-in option among several.
 
-## Six failure modes every historian should watch for
+If you choose Gemini, start with Low thinking effort. The Setup Wizard may
+offer Medium for difficult historical Hebrew handwriting when you select
+**Best accuracy**. Compare both settings on the same pages before using
+Medium for the batch. Accuracy and processing limits at that setting are
+less well established.
 
-### 1. Silent modernization and "Prior-Driven Errors"
-Because AI models are trained to produce fluent text, they often **guess what a word "should" be** instead of transcribing what is actually on the page.
-- **Evidence:** On real-world handwriting (including historical archives), **WildHandBench** (`arXiv:2608.22959`, Aug 2026, testing mid-2026 models led by Gemini 3.1 Pro) found that **63% to 91% of AI model errors** were *Prior-Driven Errors*—fluent guesses driven by language expectations—compared with **49%** for human transcribers, even when the best tested model's overall score (71.9%) looked close to the human baseline (77.1%). Newer frontier models reduce total errors, but the tendency to guess fluent words on ambiguous ink remains a core structural risk to check for.
-- **What it looks like in your sources:** Archaic spellings (`publick` → `public`, long `ſ` → `s`), unfamiliar surnames, place names, or non-standard punctuation get quietly "fixed" into modern English, French, or German. As practitioner studies (*Reading the Archive by Machine*, 2026; Mark Humphries' *Generative History*) show, a page can look clean and grammatical while hiding subtle orthographic changes.
-- **What to do:** Never treat a smooth transcription of a pre-1850 document or a handwritten letter as a diplomatic edition without spot-checking proper nouns, dates, and archaic spellings against the scan in Archive Reader.
+## Local VLM repetition loops and reader-switching rescue
 
-### 2. Fluent hallucination and repetition loops on blank or damaged pages
-When a page has heavy water damage, faint pencil, bleed-through, dense multi-column layouts, or an unfamiliar script, a VLM can invent plausible-sounding sentences, repeat the same phrase, or run out of room before finishing. A reply that reaches the output limit may contain partial text.
-- **Evidence:**
-  - Both **ArchiveOCRBench** and the **FineBooks BHL OCR Leaderboard** (2,165 pages of 18th–19th-century books, 2026) track empty/capped replies and repetition loops separately from character accuracy because a single looping page can silently corrupt a document.
-  - Across **910 active extension pages in 24 draws** scored on Mac-local **PaddleOCR-VL 1.6 (MLX)** (December 16, 2026 measurement card (internal ArchiveOCRBench measurement record)), the model provided usable text on **667/910** pages. The remaining **243** replies reached the output cap and scored zero, including every page in the draws of multi-column Indonesian newspapers (`E16`, 40/40 capped) and 1692–1720 Danish parish registers (`L15`, 40/40), and most pages in the draws for Ge’ez (`N14`, 37/40), Aksara Jawa (`N25`, 33/40), and Hausa Ajami (`N15`, 28/40). On rebuilt print batches, the same local checkpoint hit the output cap on 30/35 Hebrew pages (`E9`, Batch 2 (internal ArchiveOCRBench measurement record)), 18/37 Persian pages (`N8`), and 23/40 Korean pages (`N9`, Batch 3 (internal ArchiveOCRBench measurement record)).
-  - In the 12-page difficult local pilot (Indra & compact BHL comparison, December 16, 2026 (internal ArchiveOCRBench measurement record)), **OvisOCR2 4-bit (MLX)** averaged **86.83% character similarity** on its 10 usable replies. The mean across all 12 attempts was **72.36%** after two handwriting pages that triggered the repetition stop scored zero.
-- **What to do:** Check **completion rate** (the share of pages that returned usable text) alongside accuracy on a small pilot. Pay attention to Archive Processor's **read-poorly flags** and inspect pages with very short, suspiciously repetitive, or unusually uniform text.
+Across 977 scored benchmark groups, **628 groups (64.3%)** fell below 60%
+character similarity on at least one evaluated reader family. The reader families
+were evaluated on different sets of groups. Among groups tested by frontier
+cloud readers, 114 fell below 60% on every frontier family tested on that group.
+These groups included pre-modern paleography and cursive hands, damaged or
+non-paper supports, complex layouts and marginalia, ultra-low-resource scripts,
+and dense multi-column tables.
 
-### 3. Multi-column reading order and newspaper splits
-Historical newspapers, encyclopedias, and pamphlets rarely flow in a single column. A model may read every word accurately yet scramble which paragraph belongs to which article, drop marginalia, or merge running headers and footers into body text.
-- **Evidence:** **ArchiveOCRBench** (L9 microfilm newspapers), **OmniDocBench v1.6**, and Allen AI's **olmOCR-bench** (7,000+ deterministic layout checks on old scans) all show that **text accuracy and reading order are separate problems**—a model can have low character error while still mis-ordering columns.
-- On 40 Indonesian newspaper pages from 1960–1965, GPT-6.2 Sol Low recovered article text with **86.38% word F1**. Its **35.60% sequence similarity** also reflects the order of articles in the published reference. Check article order on the scans when it matters to your research. ArchiveOCRBench E16, December 14, 2026 (internal ArchiveOCRBench measurement record).
-- On 40 isiXhosa newspaper pages from Qonce (1884–1885, `L17`), Apple Vision returned text on every page and averaged **8.80% exact-word F1**. Both frontier cloud readers scored in the same ~57–58% band under the matched five-column prompt: **GPT-6.2 Sol Low** averaged **58.37% NES / 57.74% word F1**, and **Gemini 4 Hydrogen Low** scored **57.48% strict NES / 52.32% word F1** across 40/40 pages (median **59.53%**). For this newspaper, use the scans to check names and terms before relying on OCR search. ArchiveOCRBench L17, December 16, 2026 (internal ArchiveOCRBench measurement record) · Hydrogen L17 card (internal ArchiveOCRBench measurement record).
-- On 20 single-column isiZulu newspaper letter crops from 1890–1893, Apple Vision reached **55.73% exact-word F1** and LightOnOCR-3 4B reached **67.46%** on the same inputs. Check names and quotations against the scans even when the letters are already cropped. ArchiveOCRBench L57, December 22, 2026 (internal ArchiveOCRBench measurement record).
-- **What to do:** For multi-column newspapers and clippings, use Archive Processor's newspaper layout mode or inspect the first few pages in Archive Reader's side-by-side scan/text view before running a whole reel.
+For **local vision-language models (VLMs)**, the single largest failure mode is
+not quiet omission—it is entering an **8,192-token repetition loop**, repeating
+a line or phrase until output stops:
 
-### 4. Vertical scripts and lower-resource non-Latin scripts
-Built-in Mac OCR and many general models are strongest on horizontal Latin-alphabet text and modern high-resource print. Accuracy drops sharply on vertical layouts and scripts with less training data.
-- **Evidence:**
-  - On **ArchiveOCRBench E13**, GPT-6.2 Sol Low scored **53.06% NES** on 40 openings of a handwritten Japanese earthquake chronicle, with text on every opening and passages marked illegible on 30. For similar kuzushiji, include both prose and tables in a pilot. Check whether damage counts stay with the correct districts when you read the OCR output. December 14, 2026 measurement card (internal ArchiveOCRBench measurement record).
-  - For **Aksara Jawa** print, check whether a reader returns Javanese letters in the pilot. GPT-6.2 Sol Low scored **5.89% NES** on 40 pages from 1922 and 1927 in **ArchiveOCRBench N25**. It returned text on all 40 scans, marked material illegible on every scan and produced Javanese letters on seven. No local reader measured so far reads the script either: Apple Vision (automatic language) rendered the pages in Thai letters and scored **2.20% NES**. Saved PaddleOCR-VL 1.6 on Mac returned text on only 7 pages (0.30%). December 14, 2026 measurement card (internal ArchiveOCRBench measurement record) · Apple Vision on N25 (internal ArchiveOCRBench measurement record).
-  - On 40 Ge’ez folio sides from a single manuscript copied in Gondar in 1837–1839, GPT-6.2 Sol Low scored **70.72% NES** and **67.75% word F1**. The model returned Ethiopic letters on 40/40 sides. Gemini 4 Hydrogen Low scored **72.28% NES** and **71.78% word F1** on the same scans, with parseable text on 39/40. ArchiveOCRBench N14 measurement card (internal ArchiveOCRBench measurement record) · Wave 9 comparison (internal ArchiveOCRBench measurement record).
-  - On 40 pages of Gujarati book print from 1923 and 1929, GPT-6.2 Sol Low returned body text on every page and scored **98.06% NES** and **95.10% word F1**. The draw covered two editions by Mahadevbhai Desai and omitted running heads and folios from its references. Gemini 4 Hydrogen Low scored **98.59% NES** and **96.84% word F1** on the same scans, with parseable text on 40/40. No local reader measured so far reads Gujarati script: Apple Vision (automatic language) rendered every page in Devanagari letter shapes and scored **26.43% NES / 0.08% word F1**, close to PaddleOCR-VL 1.6 on Mac (23.33%) and CHURRO-3B on Colab (26.21%). Use a cloud reader for Gujarati print. ArchiveOCRBench N22 measurement card (internal ArchiveOCRBench measurement record) · Wave 9 comparison (internal ArchiveOCRBench measurement record) · Apple Vision on N22 (internal ArchiveOCRBench measurement record).
-  - On five **rebuilt non-Latin print draws**, **GPT-6.2 Sol Low** returned text on every page. It scored **87.28% NES** on Persian (`N8`, 37/37), **73.64% NES and 91.91% word F1** on Korean (`N9`, 40/40), **90.09% NES** on Armenian (`N16`, 40/40), **63.90% NES / 77.58% word F1** on Tamil–English (`N20`, 36/36), and **95.80% NES** on Thai (`N23`, 37/37). Thai word F1 was 43.04%. The scorer uses spaces to distinguish words, so Thai spacing can strongly affect this score. Check reading order when a reader recovers many words but scores poorly on character similarity, as it did on the Korean pages. First print batch (internal ArchiveOCRBench measurement record) · Third print batch (internal ArchiveOCRBench measurement record)
-  - **Local results varied by source.** Mac-local **PaddleOCR-VL 1.6 (MLX)** scored **90.04% NES** on Arabic print (`E6`), **91.40%** on Russian Cyrillic print (`E7`), **88.08%** on polytonic Greek print (`E8`), and **87.80%** on vertical Japanese dispatches printed in Paris (`E18`). Apple Vision did not read those vertical columns: **0.56% NES** with automatic language and **0.54%** with Japanese chosen (December 16, 2026 measurement card (internal ArchiveOCRBench measurement record)). On the same 40 `E18` vertical Japanese leaves, **Xiaomi-OCR-0** (Colab T4) scored **91.15% NES / 93.04% word F1**, **GPT-6.2 Sol Low** **89.68% / 92.70%**, and **Gemini 4 Hydrogen Low** **89.31% strict NES** (median **91.01%**, −0.37 pp paired vs Sol, `p = 0.53`) and **93.20% word F1** (+0.50 pp vs Sol, `p = 0.0024`), confirming that both frontier cloud readers and open VLMs handle early-20th-century vertical Japanese print reliably where Apple Vision fails (Hydrogen E18 card (internal ArchiveOCRBench measurement record)). It scored **32.94%** on the handwritten Japanese chronicle (`E13`), **30.01%** on handwritten Wiradjuri vocabulary (`L34`), and **15.03%** on the Wolof Ajami manuscripts and printed speeches (`N48`). Cached Mac results (internal ArchiveOCRBench measurement record) · Second print batch (internal ArchiveOCRBench measurement record)
-  - On the same 40 Wolof Ajami pages from Touba (`N48`), **Apple Vision** returned Arabic-script letters on every page but scored **29.50% NES** and **1.10% word F1**. Character similarity reached **35.39%** on the printed speeches and **26.97%** on the handwritten histories. Check word recovery on both media before relying on OCR for keyword search. December 16, 2026 measurement card (internal ArchiveOCRBench measurement record)
-  - Frontier cloud readers do better than local models on Touba Wolof Ajami (`N48`: **GPT-6.2 Sol Low** **44.81% NES / 4.01% word F1**; **Gemini 4 Hydrogen Low** **40.16% NES / 3.44% word F1**, 38.30% on handwritten poetry and 44.48% on printed speeches, −4.65 pp paired vs Sol; **54.93% NES / 10.20% word F1** with *harakat* stripped; `N45`, 40 pages of Serigne Mor Kayre's 1903–1907 handwritten Ajami verse: **GPT-6.2 Sol Low** **42.77% NES / 4.74% word F1**; **Gemini 4 Hydrogen Low** **38.29% NES / 4.43% word F1**, median **39.28%**, 40/40 pages), but neither is usable for draft transcription or keyword search on Touba Wolofal; plan for human paleographic reading. Hydrogen N48 card (internal ArchiveOCRBench measurement record) · Hydrogen N45 card (internal ArchiveOCRBench measurement record)
-  - On Colab L4, **LightOnOCR-3 4B** and **OvisOCR3** scored between **91.38% and 98.61% NES** across Arabic (`E6`), Russian (`E7`), and Polish (`L10`) print. LightOnOCR returned usable text on 29/30 Arabic pages. Both readers completed every Russian and Polish page, and OvisOCR3 completed all 30 Arabic pages. Second print batch (internal ArchiveOCRBench measurement record)
-  - On six harder extension strata on Colab L4 (`b1b-ch-20261216`, 237 pages), **CHURRO-3B** outperformed Mac-local Apple Vision and PaddleOCR-VL 1.6 on 1737 Western Yiddish Vaybertaytsh (`E11`, **53.90% NES** / 12.37% word F1 vs 1.12%–2.12% NES) and on handwritten Wiradjuri–English vocabulary (`L34`, **52.08% word F1**, 30.31% NES), and reached **77.16% NES** on non-capped Qajar Persian pages (`N8`, 42.27% word F1 overall). However, **47/237 pages (19.8%) hit the 8,192-token generation cap** and scored zero — concentrated in dense 1692–1720 Danish parish registers (`L15`, 25/40 capped, 22.78% NES overall vs 60.74% non-capped) and Qajar Persian (`N8`, 13/37 capped, 50.05% overall) — and it substituted Devanagari for Gujarati print (`N22`, 26.21% NES / 0.08% word F1) and standard Arabic for Touba Wolofal (`N48`, 20.97% NES / 0.94% word F1). CHURRO-3B six-stratum card (internal ArchiveOCRBench measurement record)
-  - On that same 40-leaf handwritten Wiradjuri–English vocabulary (`L34`), **Gemini 4 Hydrogen Low** (first cloud score on `L34`) returned parseable text on all 40/40 leaves and raised accuracy to **55.27% strict NES** and **75.46% word F1** — outperforming PaddleOCR-VL 1.6 on 40/40 leaves (+25.26 pp NES, +39.32 pp word F1) and beating CHURRO-3B (+23.38 pp word F1) and Apple Vision (+60.07 pp word F1). Remaining NES loss came largely from reading multi-column vocabulary tables column-wise rather than row-wise (e.g. folio `f156`: 82.49% word F1 vs 27.99% strict NES). Use a cloud reader for handwritten Indigenous-language vocabularies and verify row/gloss alignment. Hydrogen L34 card (internal ArchiveOCRBench measurement record)
-  - On 33 pages of 1688 handwritten colonial Spanish from Trinidad (`L33`, Archivo General de Indias; 9 prose letters and 24 register pages with marginal names and tallies), **Gemini 4 Hydrogen Low** (first cloud score on `L33`) returned text on all 33/33 pages and scored **79.71% strict NES** and **69.94% word F1** (**89.42% NES** on prose letters, **76.06% NES** on register pages — both lower bounds because the published reference expands colonial abbreviations). Paired leaf-for-leaf against Colab T4 open readers, Hydrogen beat Xiaomi-OCR-0 by **+8.48 pp NES** (28/33 pages) and **+28.34 pp word F1** (33/33 pages), and beat PaddleOCR-VL 1.6 by **+31.56 pp NES** and **+40.91 pp word F1** (33/33 pages; Paddle capped on 9/24 register pages). Use a cloud reader for early-modern Spanish manuscripts, and expect marginal-name/tally alignment checks on register sheets. Hydrogen L33 card (internal ArchiveOCRBench measurement record)
-  - On 21 pages of 1893 printed Dakota in historical Riggs orthography (`L26`, Santee Normal Training School, Nebraska; *Abraham Lincoln toni kin, qa Aesop tawoyake kin*), **Gemini 4 Hydrogen Low** (first measured reader on `L26`) returned text on all 21/21 pages and scored **99.17% strict NES** (median **99.65%**, 4/21 pages at 100.00%) and **98.78% word F1** (**0.83% CER**). Stripping combining marks changed mean NES by only **0.05 pp** (99.17% → 99.22%), showing reliable preservation of Riggs diacritics (`ś`, `ġ`, `ḣ`, `c̣`) on clean 19th-century Indigenous-language letterpress. Hydrogen L26 card (internal ArchiveOCRBench measurement record)
-  - On 23 pages of 1905 Meiji vertical Japanese book print (`N7`, Endō Ryūkichi’s *Kokkaron*), **Gemini 4 Hydrogen Low** (first cloud score on `N7`) returned text on all 23/23 pages and scored **95.22% strict NES** (median **95.30%**) and **98.67% word F1** (**4.96% CER**), beating Colab T4 **CHURRO-3B** (91.84% NES / 96.26% word F1) by **+3.38 pp strict NES** (22/23 pages) and **+2.41 pp word F1** (17/23 pages). Nearly all of the ~3.5 pp gap between strict NES and word F1 comes from vertical-column line breaks versus continuous unspaced Wikisource references (whitespace-stripped NES **98.66%** for Hydrogen, **95.54%** for CHURRO-3B), confirming strong kyūjitai kanji fidelity on Meiji vertical print. Hydrogen N7 card (internal ArchiveOCRBench measurement record)
-  - On 24 pages of 1938 early Republican Latin-script Turkish print (`L36`, *Cümhuriyet Halk Partisi On Beşinci Yıl Kitabı*), **Gemini 4 Hydrogen Low** (first measured reader on `L36`) returned text on all 24/24 pages and scored **99.27% strict NES** (median **99.31%**, every page ≥ 98.17%) and **96.29% word F1** (**0.73% CER**). Stripping circumflex accents (`â`, `î`, `û`) raises mean NES to **99.57%** (+0.30 pp) and word F1 to **98.43%** (+2.14 pp), showing that circumflex placement on 1930s Ottoman-Turkish vocabulary accounts for most of the strict word-level misses. Hydrogen L36 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of 1914 bilingual Mapudungun and Chilean Spanish two-column print (`L35`, Manuel Manquilef’s *Comentarios del Pueblo Araucano II: La Jimnasia Nacional*), **Gemini 4 Hydrogen Low** (first measured reader on `L35`) returned text on all 40/40 pages and scored **99.44% strict NES** (median **99.53%**, 37/40 pages ≥ 99%) and **98.77% word F1** (**0.56% CER**). Folding the 1914 Mapudungun velar nasal (`ņ`/`ŋ` → `n`) changes mean NES by only **+0.015 pp** (99.44% → 99.46%), confirming reliable preservation of rare `ņ` (U+0146) diacritics and *ortografía de Bello* across parallel two-column layouts. Hydrogen L35 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of 1962 Benghazi Arabic poetry print (`N44`, Aḥmad Rafīq al-Mahdawī’s *Dīwān*), **Gemini 4 Hydrogen Low** (first cloud reader on `N44`) returned Arabic-script text on all 40/40 pages and scored **85.61% strict NES** (median **88.10%**) and **69.94% word F1** (**17.41% CER**), leading Colab T4 **Qari-OCR-v0.3-VL-2B** (35.90% strict NES / 37.30% word F1, 7/40 capped) by **+49.70 pp strict NES** and **+32.64 pp word F1**. Stripping Arabic vowel marks (*harakat*) and *tatweel* raises Hydrogen’s mean NES to **93.53%** (+7.92 pp) and word F1 to **89.52%** (+19.57 pp), showing strong base-letter recovery across two-hemistich verse layouts while vocalization differences drive most strict misses. Hydrogen N44 card (internal ArchiveOCRBench measurement record)
-  - On 22 pages of 1931 Tunis Arabic lecture print (`N49`, Aḥmad Bayram’s *Ḥayāt al-lugha al-ʿArabiyya*, transcribed on Arabic Wikisource in December 2026), **Gemini 4 Hydrogen Low** (first measured reader on `N49`) returned Arabic-script text on all 22/22 pages and scored **99.43% strict NES** (median **99.51%**, every page ≥ 98.69%, `leaf028` 100.00%) and **98.01% word F1** (**0.57% CER**). Stripping *harakat* and *tatweel* changes mean NES by only **+0.16 pp** (99.43% → 99.59%), confirming near-exact cloud transcription of clean early-20th-century North African Arabic letterpress prose and quoted classical verse. Hydrogen N49 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of 1903–1964 handwritten Cherokee syllabary manuscripts (`N42`, Yale Beinecke Kilpatrick Collection / DAILP; 9 civic records, 13 letters, 18 story-notebook pages), **Gemini 4 Hydrogen Low** (first measured reader on `N42`) returned Cherokee-script text on all 40/40 pages but scored only **41.18% strict NES** (median **41.88%**) and **10.38% word F1** (**74.78% CER**; civic records 44.99% NES / 20.33% word F1, letters 40.88% / 7.10%, story notebooks 39.50% / 7.78%). Even frontier cloud OCR is not yet usable for draft transcription or keyword search on handwritten low-resource non-Latin syllabaries; plan for human paleographic reading. Hydrogen N42 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of 1885 printed French Guianese Creole prose (`L24`, Alfred Parépou’s *Atipa (roman guyanais)*), **Gemini 4 Hydrogen Low** (first measured reader on `L24`) returned Latin-script text on all 40/40 pages and scored **98.40% strict NES** (median **98.71%**, 37/40 pages ≥ 98%) and **98.95% word F1** (**1.63% CER**; words-only NES **99.44%**, median **99.79%**, with the gap driven mainly by repeated line-continuation `«` guillemets). Folding the distinctive Creole `ò`/`Ò` to `o`/`O` changes mean NES by **0.00 pp** (301 output `ò` vs 300 reference `ò`), and stripping all diacritics raises mean NES by only **+0.04 pp**, confirming reliable preservation of 19th-century Creole orthography without normalization into standard French. Hydrogen L24 card (internal ArchiveOCRBench measurement record)
-  - On 37 Qajar Persian pages (`N8`, 1831–1907: 18 letterpress pamphlet pages, 15 lithographed newspaper pages, 3 illustrated lithographed periodical pages, and 1 Shikasta Nastaliq royal decree), **Gemini 4 Hydrogen Low** returned Perso-Arabic text on all 37/37 pages. Re-run with **GPT-6.2 Sol Low's exact panel prompt** (`ocr_panel.PROMPT`), Hydrogen scored **91.91% strict NES** (median **93.78%**) and **81.93% word F1** (**8.13% CER**), beating **GPT-6.2 Sol Low** (87.28% NES / 80.21% word F1) on **36/37 pages** in strict NES (**+4.62 pp**, `p = 0.0001`) while word F1 was a statistical tie (**+1.72 pp**, 95% CI −0.92 to +3.79, `p = 0.16`); under the generic panel prompt Hydrogen collapsed on the single Shikasta Nastaliq royal decree (`farman-001`, **1.40%** vs Sol's 18.63% NES) while leading Sol on all 36 printed and lithographed pages (**94.42%** vs 89.19% NES: 96.20% letterpress, 94.09% *Sharaf*, 92.35% *Vaqaye'-e Ettefaqiyeh*). With its own Qajar Persian prompt (different prompt from Sol's), Hydrogen reached **93.39% strict NES** / **83.51% word F1** (**94.84%** across the 36 printed/lithographed pages, **41.46%** on `farman-001` — still unusable without human transcription), widening the cloud lead over local readers (+38.3 pp over Apple Vision and +42.0 pp over Xiaomi-OCR-0). Hydrogen N8 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of 1870 Zanzibar Swahili letterpress (`E17`, Edward Steere’s *Swahili Tales*), **Gemini 4 Hydrogen Low** returned Latin-script text on all 40/40 pages and scored **99.54% strict NES** (median **99.57%**, 38/40 pages ≥ 99%, 4/40 at 100.00%) and **97.98% word F1** (**0.46% CER**), essentially at ceiling alongside **GPT-6.2 Sol Low** (99.67% NES / 98.87% word F1; −0.13 pp NES, −0.88 pp word F1 across different prompts, with 88/104 word-diff spans pure line-break hyphenation splits) and **Xiaomi-OCR-0** (99.46% NES / 98.49% word F1), confirming clean Latin-script Swahili print is local-ready. Hydrogen E17 card (internal ArchiveOCRBench measurement record)
-  - On 35 pages of 1916–1917 Hawaiian letterpress prose (`L14`, *Fornander Collection of Hawaiian Antiquities and Folk-Lore*, first series), **Gemini 4 Hydrogen Low** (matched `L14_PROMPT`) returned Latin-script Hawaiian text on all 35/35 pages and scored **99.30% strict NES** (median **100.00%**, 19/35 exact 100.00% match) and **99.95% word F1** (**0.70% CER**), matching **GPT-6.2 Sol Low** at the transcription ceiling (99.63% NES / 99.93% word F1; paired −0.32 pp strict NES, +0.03 pp word F1, with 618/647 = 95.5% of strict grapheme edits pure uppercase vs lowercase differences on small-caps headings and **99.97%** case-insensitive NES), alongside local **PaddleOCR-VL 1.6** (97.93% NES) and **Apple Vision** (97.19% NES / 98.63% word F1). Hydrogen L14 card (internal ArchiveOCRBench measurement record)
-  - On 39 pages of 1790–1820 US letterpress ephemera (`E2`, Library of Congress Printed Ephemera Collection: broadsides, notices, circulars, and reports), **Gemini 4 Hydrogen Low** (matched `E2_PROMPT`) returned Latin-script English text on all 39/39 pages and scored **98.81% strict NES** (median **99.13%**, floor **95.36%**, 30/39 ≥ 98%, 21/39 ≥ 99%, 3/39 at 100.00%) and **99.19% word F1** (**1.20% CER**; **99.27%** case-insensitive NES with 31.4% of strict edits pure letter-case), edging ahead of **GPT-6.2 Sol Low** on mean strict NES (98.12% NES / 99.48% word F1; paired **+0.69 pp** NES, −0.30 pp word F1) by avoiding Sol's reading-order drop on `rbpe-1140020a-001` (95.36% vs 61.46% strict NES, both 100.00% word F1) and widening the cloud lead over local **PaddleOCR-VL 1.6** (90.69% NES / 89.44% word F1) to **+8.12 pp**. Hydrogen E2 card (internal ArchiveOCRBench measurement record)
-  - On 23 pages of 11th-century handwritten Sahidic Coptic parchment codex (`N50`, White Monastery codex CLM 359, 1002–1003, two-column *scriptio continua*, SCAM diplomatic references), **Gemini 4 Hydrogen Low** (first measured reader on `N50`) returned pure Unicode Coptic script on all 23/23 pages (0 Greek lookalike characters) and scored **78.06% strict NES** (median **79.78%**, range 67.34%–83.87%), **16.44% word F1** (low on unbroken *scriptio continua* line tokens), and **22.85% CER**. Stripping combining supralinear strokes and diaereses raises mean NES by **+6.95 pp** (**85.01%**, reaching **91.62%** on the better-preserved `cass. XXV fasc. 120` leaves vs **82.67%** on `cass. XXIX fasc. 159`) and line-token word F1 to **48.78%** (+32.34 pp), showing usable draft-grade character recovery on medieval Coptic uncial manuscripts with supralinear diacritics driving a large share of strict errors. Hydrogen N50 card (internal ArchiveOCRBench measurement record)
-  - On 40 photographs of Balinese palm-leaf (*lontar*) manuscript (`N37`, *Gaguritan Balangtamak*, c. 1991, two leaf sides per photograph), **both** frontier cloud readers failed completely in opposite modes: **GPT-6.2 Sol Low** abstained (**0.24% NES**, 0.00% without whitespace, 0/40 Balinese pages, 214 `[illegible]` markers), whereas **Gemini 4 Hydrogen Low** emitted full-length Unicode Balinese script on all 40/40 pages (30,968 chars vs 35,437 reference chars, 0 `[illegible]` markers) yet scored only **5.13% strict NES** (median **5.37%**, range 1.38%–8.73%, **94.92% CER**, **0.00% word F1**; +4.89 pp vs Sol across different prompts, `p = 0.0001`). Even stripping conjunct/vowel stacking to NFC codepoints (**21.40% NES**) or base consonants (`U+1B05–U+1B33`, **22.70% NES**) stays near chance, showing fluent-script hallucination; always verify a sample against the scan on rare non-Latin scripts rather than trusting script-plausible output, and plan for human paleographic reading on palm-leaf manuscripts. Hydrogen N37 card (internal ArchiveOCRBench measurement record)
-  - On 23 handwritten pages of 17th–18th-century Colonial Valley Zapotec bills of sale, testaments, and notarial records from Oaxaca (`N27`, Ticha diplomatic references, 1642–1744, Latin script with Spanish notarial lines), **Gemini 4 Hydrogen Low** (first measured reader on the active `N27` draw) returned text on all 23/23 pages and scored **78.57% strict NES** (median **82.31%**, **48.02% word F1**, **24.55% CER**; **80.35%** whitespace-stripped NES), matching reference length closely (20,750 vs 20,708 chars, 0 `[illegible]` markers). Across four of the five scribal towns it averaged **80.46%–83.99% strict NES** (peaking at **92.93%** on `Te744-7r`), with Santo Domingo Etla pulled down to **72.63%** by a single scan-scope outlier (`SDE701b-695`, 34.76% NES, where Hydrogen transcribed extra text on the scan outside the reference excerpt; excluding it, the remaining 22 pages average **80.57% strict NES**). Even on an unstandardized Indigenous Mesoamerican language in early-modern cursive, frontier cloud OCR produces usable draft transcriptions when the script is Latin — in sharp contrast to non-Latin handwritten syllabaries (`N42` Cherokee, 41.18%) or palm-leaf scripts (`N37` Balinese, 5.13%). Hydrogen N27 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of 19th-century Urdu Nastaliq print and lithographs (`N10`, 1860–1889, six DUTI volumes spanning farming manuals, legal manuals, local history, land-survey instructions, and an agricultural periodical), **Gemini 4 Hydrogen Low** returned clean standard Unicode Urdu text on all 40/40 pages. Re-run with **GPT-6.2 Sol Low's exact `N10_PROMPT`**, Hydrogen scored **94.09% strict NES** (median **94.32%**, range 88.06%–98.36%) and **80.37% word F1** (**5.92% CER**), beating **GPT-6.2 Sol Low** (90.05% NES / 74.11% word F1) on **38/40** pages in both strict NES (**+4.04 pp**, `p = 0.0001`) and word F1 (**+6.27 pp**, `p = 0.0001`), with the largest gain on the denser 1860–1869 legal manuals (`B116` +8.10 pp, `B106` +6.35 pp; 1860s overall **93.43%** vs 86.76%). Hydrogen's earlier self-contained prompt (different prompt from Sol's) scored almost identically (**93.98% strict NES** / **80.28% word F1**; Urdu/Arabic glyph normalization changes NES by only +0.02 pp). Local readers trail far behind on Nastaliq (**46.40%** Apple Vision, **28.41%** PaddleOCR-VL-1.6 on Colab T4 with 18/40 capped pages), making frontier cloud OCR essential for historical Urdu Nastaliq. Hydrogen N10 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of 1924 Vietnamese Quốc ngữ printed administrative survey (`N12`, Henri Cucherousset’s *Xứ Bắc-kỳ ngày nay*, Hanoi), **Gemini 4 Hydrogen Low** returned clean Unicode Vietnamese text on all 40/40 pages and scored **99.17% strict NES** (median **99.30%**, 30/40 pages ≥ 99%, range 97.86%–99.90%) and **96.56% word F1** (**0.84% CER**; output length 51,043 vs 51,042 reference chars, 1,484 vs 1,485 historical compound hyphens), trailing **GPT-6.2 Sol Low** (99.54% NES / 98.86% word F1) by **−0.37 pp** strict NES and **−2.31 pp** word F1 across different prompts (`p < 0.0001`), with ~88% of word-level disagreements caused by subtle tone-diacritic swaps on small 1924 lead type (diacritic-stripped NES **99.50%**, word F1 **98.12%**). Both frontier cloud readers beat **PaddleOCR-VL-1.6** (Colab T4, 77.86% strict NES / 79.94% word F1) by more than 21 pp strict NES on two-column Quốc ngữ print. Hydrogen N12 card (internal ArchiveOCRBench measurement record) Apple Vision read all 40 of the same scans locally in 7.36 seconds and scored **70.73% character similarity / 74.22% exact-word F1**. For this kind of two-column print, test a reader with an explicit column-order prompt when transcription accuracy matters. Apple Vision N12 card (internal ArchiveOCRBench measurement record).
-  - On 22 handwritten medieval Cairo Geniza Judaeo-Arabic documentary pages (`N51`, 11th–15th century, Cambridge University Library / Princeton Geniza Project, Hebrew script), **Gemini 4 Hydrogen Low** (first measured reader on `N51`) returned Hebrew-script text on all 22/22 pages (zero Arabic-script leakage) and scored **58.41% strict NES** (median **60.04%**, range 13.44%–87.98%, **38.34% word F1**, **42.46% CER**; output length 15,590 vs 16,405 chars, 78 `[illegible]` markers). Accuracy varies sharply by hand and side: formal legal queries/responsa (**82.48%** NES, peaking at **87.98%** on `pgpid1239_1r`), lists (**76.35%**), and legal deeds (**69.76%**) yield usable rough drafts, whereas informal letters (**53.18%**) and especially verso (`1v`) letter sides (**20.36%** vs **62.21%** on `1r` rectos) drop steeply and still require paleographic review. Hydrogen N51 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of 1908 Tagalog printed civic history (`N39`, Sofronio G. Calderón’s *Pagkatuklas sa ating lupain*, Manila), **Gemini 4 Hydrogen Low** returned clean Unicode Tagalog text on all 40/40 pages and scored **97.05% strict NES** (median **97.14%**, 40/40 ≥ 95.1%, range 95.11%–98.46%) and **84.30% word F1** (**2.95% CER**), trailing **GPT-6.2 Sol Low** (97.73% NES / 87.59% word F1) by **−0.68 pp** strict NES (`p = 0.0001`) and **−3.29 pp** word F1 (`p = 0.0004`), while beating **PaddleOCR-VL-1.6** (Colab T4, 92.53% NES / 90.19% word F1) by **+4.53 pp** strict NES. Stripping diacritics raises Hydrogen’s NES to **99.25%** and word F1 to **97.34%** (+13.04 pp): Hydrogen preserved the 1908 print’s tilde-marked `g̃` (794) and vowel stress marks (1,434 combining marks), whereas the Wikisource proofread reference omits `g̃` (0) and retains 304 combining marks. Hydrogen N39 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of c. 1961 Burmese printed classical verse with editorial footnotes (`N24`, Letwe Thondara’s 1769 *Nandisena pyo*, Myanmar script, ~45 ppi phone photographs), **Gemini 4 Hydrogen Low** (first measured reader on `N24`) returned clean Unicode Myanmar text on all 40/40 pages (0 Latin leakage, 0 `[illegible]` markers) and scored **93.86% strict NES** (median **94.81%**, 36/40 ≥ 90%, 15/40 ≥ 95%, range 77.03%–97.81%) and **74.77% word F1** (**6.33% CER**; output length 59,025 vs 58,697 chars, +0.6%). Because Burmese clause spacing is discretionary and Hydrogen retained 110 extra Myanmar footnote numerals omitted by the Wikisource reference, whitespace-stripped NES reaches **95.66%** and Myanmar-only NES reaches **95.83%**. Hydrogen N24 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of 1809–1889 handwritten Brazilian Portuguese letters (`L23`, *Cartas Brasileiras*, 500–650 px web facsimiles), **Gemini 4 Hydrogen Low** (first measured reader on `L23`) returned text on all 40/40 pages and scored **80.44% strict NES** (median **86.13%**, 25/40 ≥ 80%, 15/40 ≥ 90%, range 15.45%–97.61%) and **78.29% word F1** (**21.77% CER**; 21,901 vs 20,405 reference chars), yielding usable draft transcriptions on legible 19th-century Portuguese cursive even from low-resolution scans while flagging harder hands for review. Hydrogen L23 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of an 1837 Jawi (Arabic-script) Malay lithograph/calligraphic volume on the customs of the Malay kings (`N54`, Singapore), **Gemini 4 Hydrogen Low** (first measured reader on `N54`) returned Arabic-script text on all 40/40 pages and scored **65.65% strict NES** (median **65.48%**, range 59.17%–74.90%), **38.81% word F1**, **54.15% chrF**, and **44.49% CER** (32,731 vs 25,071 reference chars; 2 `[illegible]` markers), providing rough keyword/draft coverage on historical Jawi calligraphy while still requiring paleographic verification. Hydrogen N54 card (internal ArchiveOCRBench measurement record)
-  - On 22 pages of a 17th-century (1640–1675) early modern cursive Hebrew communal minute book (*pinkas*, Frankfurt, `N55`), **Gemini 4 Hydrogen Low** (first measured reader on `N55`) returned Hebrew-script text on 21/22 pages (1 empty page on `p121-1`) and scored **41.67% strict NES** (median **48.17%**, range 0.00%–74.88%, **43.65%** on answered pages), **29.54% word F1**, **32.14% chrF**, and **61.35% CER** (37,348 vs 47,458 reference chars; 645 `[illegible]` markers), showing that early modern Ashkenazi cursive remains largely beyond automated transcription and requires paleographic review. Hydrogen N55 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of handwritten Norwegian letters and diaries (1830–1940, `N56`, NorHand v3 test split across 40 writers), **Gemini 4 Hydrogen Low** (first measured reader on `N56`) returned Latin-script text on all 40/40 pages and scored **90.48% strict NES** (median **92.42%**, 25/40 ≥ 90%, 37/40 ≥ 80%, range 64.59%–99.57%), **93.04% word F1**, **93.08% chrF**, and **9.91% CER** (27,080 vs 26,269 reference chars; 20 `[illegible]` markers), delivering strong draft transcriptions on 19th- and early-20th-century Norwegian cursive while leaving the hardest 3/40 pages (<80% NES) for review. Hydrogen N56 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of handwritten French WWI soldiers' wills (1898–1918, `E19`, `CREMMA-AN-TestamentsDePoilus` batch-2 across 40 writers), **Gemini 4 Hydrogen Low** (first measured reader on `E19`) returned French text on all 40/40 pages and scored **74.16% strict NES** (median **73.09%**, 8/40 ≥ 90%, 13/40 ≥ 80%, range 47.17%–99.60%), **82.56% word F1**, **86.55% chrF**, and **37.72% CER** (25,340 vs 19,728 reference chars; 60 `[illegible]` markers), giving usable keyword/draft coverage on neat wills while leaving degraded field pencil/cursive hands for review. Hydrogen E19 card (internal ArchiveOCRBench measurement record)
-  - On 21 pages of Ptolemaic Greek documentary papyri (3rd c. BCE, `N57`, Zenon archive, Fayum, Egypt; D-Scribes), **Gemini 4 Hydrogen Low** (first measured reader on `N57`) returned text on all 21/21 pages but scored **11.20% strict NES** (median **5.76%**, 0/21 ≥ 80%, range 1.64%–69.50%), **8.56% word F1**, **6.31% chrF**, and **150.70% CER** (5,933 vs 4,574 reference chars; 129 `[illegible]` markers), showing that ancient Greek documentary papyrus hands remain far beyond general cloud OCR. Hydrogen N57 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of WWII and postwar Czech archival typescripts (1938–1946, `L38`, `FloChiff/ehri-dataset` `data/czech`), **Gemini 4 Hydrogen Low** (first measured reader on `L38`) returned Czech text on all 40/40 pages and scored **96.06% strict NES** (median **97.34%**, 34/40 ≥ 95%, 38/40 ≥ 90%, range 74.66%–99.91%), **92.80% word F1**, **96.96% chrF**, and **4.28% CER** (78,025 vs 76,432 reference chars; 32 `[illegible]` markers), confirming strong diacritic-faithful transcription on 20th-century Central European archival typescripts. Hydrogen L38 card (internal ArchiveOCRBench measurement record)
-  - On 30 pages of postwar Hungarian DEGOB survivor-testimony typescripts (1945–1946, `L39`, `FloChiff/ehri-dataset` `data/hungarian`), **Gemini 4 Hydrogen Low** (first measured reader on `L39`) returned Hungarian text on 29/30 pages (1 empty output on `EHRI-ET-DEGOB1178_02`) and scored **87.91% strict NES** (median **93.59%**, **90.94%** on answered pages, 12/30 ≥ 95%, 20/30 ≥ 90%, 25/30 ≥ 80%, range 0.00%–99.31%), **84.20% word F1**, **90.27% chrF**, and **13.58% CER** (66,016 vs 63,711 reference chars; 14 `[illegible]` markers); lower scores concentrate on protocol cover/first pages (`_01`, 73.18%–83.30% NES). Hydrogen L39 card (internal ArchiveOCRBench measurement record)
-  - On 32 pages of WWII Danish diplomatic archival typescripts (1941–1944, `L40`), **Gemini 4 Hydrogen Low** (first measured reader on `L40`) returned Danish text on all 32/32 pages and scored **96.29% strict NES** (median **98.73%**, 25/32 ≥ 95%, 29/32 ≥ 90%, 31/32 ≥ 80%, range 69.31%–99.93%), **96.30% word F1**, **98.13% chrF**, and **4.34% CER** (43,386 vs 42,079 reference chars; 16 `[illegible]` markers), confirming near-verbatim transcription on 20th-century Nordic diplomatic typescripts. Hydrogen L40 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of handwritten NSW Aboriginal dialects / English vocabulary lists (ca. 1908, `L41`), **Gemini 4 Hydrogen Low** (first measured reader on `L41`) returned text on all 40/40 pages and scored **96.46% strict NES** (median **96.91%**, 28/40 ≥ 95%, 40/40 ≥ 90%, range 91.00%–100.00%), **97.81% word F1**, **94.84% chrF**, and **3.64% CER** (11,636 vs 10,787 reference chars; 1 `[illegible]` marker), showing strong cursive transcription on neat early-20th-century structured field vocabulary notebooks. Hydrogen L41 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of 9th–10th c. CE Caroline Minuscule Latin grammatical treatise parchment manuscripts (`N58`), **Gemini 4 Hydrogen Low** returned Latin text on all 40/40 pages and scored **83.44% strict NES** (median **83.54%**, 3/40 ≥ 90%, 28/40 ≥ 80%, range 73.96%–91.40%), **68.19% word F1**, **69.32% chrF**, and **16.72% CER** (38,563 vs 40,241 reference chars; 28 `[illegible]` markers), beating **PaddleOCR-VL-1.6** (Colab T4 Std, 61.15% NES / 19.62% word F1, 2/40 capped) by **+22.29 pp** strict NES and **+48.57 pp** word F1. Hydrogen N58 card (internal ArchiveOCRBench measurement record)
-  - On 21 pages of medieval Egyptian Arabic-script Cairo Geniza documentary manuscripts (1012–1259, `N59`), **Gemini 4 Hydrogen Low** (first measured reader on `N59`) returned Arabic-script text on all 21/21 pages but scored **31.27% strict NES** (median **20.74%**, 1/21 ≥ 80%, range 0.48%–92.14%), **23.39% word F1**, **25.35% chrF**, and **70.29% CER** (4,832 vs 7,848 reference chars; 137 `[illegible]` markers), showing that medieval Arabic documentary Geniza hands remain far beyond general cloud OCR. Hydrogen N59 card (internal ArchiveOCRBench measurement record)
-  - On 21 pages of Ukrainian archival mixed typed/printed and handwritten documents (1919–1935, `N60`, ЦДАВО), **Gemini 4 Hydrogen Low** (first measured reader on `N60`) returned Ukrainian text on 20/21 pages (1 copyright refusal on `tsdavo-0425cda8-0aef-4c01-a241-1c66e73a2153`) and scored **88.10% strict NES** (median **94.91%**, **92.51%** on answered pages, 10/21 ≥ 95%, 15/21 ≥ 90%, 18/21 ≥ 80%, range 0.00%–99.41%), **87.02% word F1**, **89.10% chrF**, and **12.27% CER** (14,387 vs 15,019 reference chars; 4 `[illegible]` markers). Hydrogen N60 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of WWII and postwar German archival typescripts (1938–1946, `E20`, EHRI Multilingual Dataset), **Gemini 4 Hydrogen Low** (first measured reader on `E20`) returned German text on all 40/40 pages and scored **96.87% strict NES** (median **98.51%**, 33/40 ≥ 95%, 36/40 ≥ 90%, 40/40 ≥ 80%, range 82.57%–99.74%), **95.39% word F1**, **97.66% chrF**, and **3.41% CER** (83,169 vs 81,989 reference chars; 22 `[illegible]` markers), confirming near-verbatim transcription on degraded mid-20th-century German carbon-copy typescripts and eyewitness testimonies. Hydrogen E20 card (internal ArchiveOCRBench measurement record)
-  - On 32 pages of handwritten Dutch Caribbean colonial archival manuscripts (1755–1845, `L42`, Nationaal Archief), **Gemini 4 Hydrogen Low** (first measured reader on `L42`) returned Dutch text on all 32/32 pages and scored **85.82% strict NES** (median **89.44%**, 10/32 ≥ 95%, 15/32 ≥ 90%, 25/32 ≥ 80%, range 37.08%–99.45%), **88.52% word F1**, **84.85% chrF**, and **14.24% CER** (52,387 vs 52,173 reference chars; 31 `[illegible]` markers), showing solid zero-shot transcription on 18th–19th-century Dutch colonial administrative handwriting with a handful of hard pages dragging the mean below the median. Hydrogen L42 card (internal ArchiveOCRBench measurement record)
-  - On 30 pages of 14th–16th-century medieval & Renaissance Italian verse manuscripts (`E21`), **Gemini 4 Hydrogen Low** (first measured reader on `E21`) returned Italian text on all 30/30 pages and scored **89.92% strict NES** (median **91.38%**, 2/30 ≥ 95%, 18/30 ≥ 90%, 28/30 ≥ 80%, range 68.68%–96.24%), **73.99% word F1**, **79.16% chrF**, and **10.78% CER** (`12` `[illegible]` markers). Hydrogen E21 card (internal ArchiveOCRBench measurement record)
-  - On 24 pages of 19th-century Catalan two-column chapbooks / *pliegos de cordel* (`E22`, Barcelona), **Gemini 4 Hydrogen Low** (first measured reader on `E22`) returned Catalan text on all 24/24 pages and scored **94.78% strict NES** (median **96.57%**, 15/24 ≥ 95%, 18/24 ≥ 90%, 24/24 ≥ 80%, range 81.18%–99.96%), **97.48% word F1**, **98.64% chrF**, and **5.85% CER** (`0` `[illegible]` markers). Hydrogen E22 card (internal ArchiveOCRBench measurement record)
-  - On 21 pages of Classical Armenian (`xcl`/`Armn`) canon law manuscripts (`N61`, two-column minuscule/cursive), **Gemini 4 Hydrogen Low** (first measured reader on `N61`) returned Armenian text on all 21/21 pages and scored **85.71% strict NES** (median **87.13%**, 18/21 ≥ 80%, 3/21 < 80%, range 73.86%–89.87%), **65.12% word F1**, **77.72% chrF**, and **15.07% CER** (`6` `[illegible]` markers), demonstrating solid zero-shot Armenian script transcription with word-segmentation/abbreviation gaps separating strict NES from word F1. Hydrogen N61 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of 9th-century CE Latin *Liber Pontificalis* in Caroline Minuscule (`N62`, ÖNB Cod. 473), **Gemini 4 Hydrogen Low** (first measured reader on `N62`) returned Latin text on all 40/40 pages and scored **80.66% strict NES** (median **80.38%**, 23/40 ≥ 80%, 17/40 < 80%, range 69.96%–88.15%), **62.46% word F1**, **67.98% chrF**, and **19.34% CER** (`17` `[illegible]` markers), consistent with abbreviation-heavy early medieval Latin parchment chronicles. Hydrogen N62 card (internal ArchiveOCRBench measurement record)
-  - On 28 pages of medieval Latin/Catalan notarial parchment charters (1208–1499, `N63`, AMSMB), **Gemini 4 Hydrogen Low** (first measured reader on `N63`) returned text on all 28/28 pages and scored **69.60% strict NES** (median **77.20%**, 0/28 ≥ 95%, 1/28 ≥ 90%, 9/28 ≥ 80%, 19/28 < 80%, range 5.22%–90.35%), **52.68% word F1**, **53.70% chrF**, and **30.53% CER** (`332` `[illegible]` markers), reflecting heavily abbreviated medieval notarial cursive on parchment with a long lower tail. Hydrogen N63 card (internal ArchiveOCRBench measurement record)
-  - On 20 pages of medieval Egyptian Hebrew & Aramaic Cairo Geniza documentary manuscripts (1007–1184, `N64`, PGP), **Gemini 4 Hydrogen Low** (first measured reader on `N64`) returned text on all 20/20 pages and scored **64.81% strict NES** (median **72.75%**, 0/20 ≥ 90%, 5/20 ≥ 80%, 15/20 < 80%, range 2.66%–85.65%), **53.34% word F1**, **58.24% chrF**, and **46.47% CER** (`62` `[illegible]` markers), showing the continuing difficulty of damaged, fragmentary medieval Geniza hands even for frontier zero-shot OCR. Hydrogen N64 card (internal ArchiveOCRBench measurement record)
-  - On 31 pages of 19th-century Spanish/Latin American print (1816–1879, `E23`, FoNDUE-ES-PRINT-19, Track 2), **Gemini 4 Hydrogen Low** (first measured reader on `E23`) returned Spanish text on all 31/31 pages and scored **97.35% strict NES** (median **97.87%**, 25/31 ≥ 95%, 31/31 ≥ 90%, range 92.90%–99.38%), **97.06% word F1**, **98.43% chrF**, and **2.75% CER** (`0` `[illegible]` markers), confirming near-verbatim transcription on 19th-century Spanish periodical and book print. Hydrogen E23 card (internal ArchiveOCRBench measurement record)
-  - On 28 pages of 20th-century French archival typescripts (1896–1984, `E24`, Tapuscorpus, Track 2), **Gemini Helium Low** (first measured reader on `E24`) returned text on all 28/28 pages and scored **93.47% strict NES** (median **97.22%**, 19/28 ≥ 95%, 21/28 ≥ 90%, 26/28 ≥ 80%, 2/28 < 80%, range 77.27%–99.53%), **97.77% word F1**, **96.90% chrF**, and **6.63% CER** (`0` `[illegible]` markers). Helium E24 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of Sagard's printed two-column bilingual French–Wendat (Huron) dictionary (1632 / 1865 reprint, `L43`), **Gemini Helium Low** (first measured reader on `L43`) returned text on all 40/40 pages and scored **94.86% strict NES** (median **95.39%**, 26/40 ≥ 95%, 39/40 ≥ 90%, 40/40 ≥ 80%, range 88.76%–97.03%), **79.87% word F1**, **90.63% chrF**, and **5.32% CER** (`0` `[illegible]` markers). Helium L43 card (internal ArchiveOCRBench measurement record)
-  - On 21 pages of handwritten 19th-century Hawaiian Aliʻi Letters (1836–1850, `L44`), **Gemini Helium Low** (first measured reader on `L44`) returned text on all 21/21 pages and scored **97.09% strict NES** (median **98.20%**, 17/21 ≥ 95%, 20/21 ≥ 90%, 21/21 ≥ 80%, range 89.10%–99.74%), **95.35% word F1**, **93.55% chrF**, and **2.94% CER** (`0` `[illegible]` markers). Helium L44 card (internal ArchiveOCRBench measurement record)
-  - On 21 pages of historical Vietnamese Hán-Nôm woodblock imprints (`N65`, vertical RTL columns, `Hani`), **Gemini Helium Low** (first measured reader on `N65`) returned text on all 21/21 pages and scored **60.97% strict NES** (median **70.14%**, 1/21 ≥ 95%, 4/21 ≥ 90%, 6/21 ≥ 80%, 15/21 < 80%, range 16.67%–95.12%), **78.51% word F1**, **47.76% chrF**, and **46.35% CER** (`24` `[illegible]` markers), falling below the 70% threshold where routing shifts to Hydrogen for follow-up comparison. Helium N65 card (internal ArchiveOCRBench measurement record)
-  - On 38 pages of historical printed Romanian books (1891–1945, `N66`, ro.wikisource Validat), **Gemini Helium Low** (first measured reader on `N66`) returned text on all 38/38 pages and scored **96.37% strict NES** (median **96.72%**, 31/38 ≥ 95%, 38/38 ≥ 90%, range 90.53%–99.63%), **86.82% word F1**, **92.25% chrF**, and **3.74% CER** (`3` `[illegible]` markers). Helium N66 card (internal ArchiveOCRBench measurement record)
-  - On 20 pages of Classical Ethiopic (Geʾez) parchment manuscripts (BL Or 719 & Or 699, `N67`, `Ethi`), **Gemini 4 Hydrogen Low** (first measured reader on `N67`, auto-routed for multi-column handwriting) returned text on all 20/20 pages and scored **93.55% strict NES** (median **93.59%**, 7/20 ≥ 95%, 19/20 ≥ 90%, 20/20 ≥ 80%, range 86.57%–96.61%), **49.90% word F1**, **83.07% chrF**, and **6.55% CER** (`5` `[illegible]` markers). Hydrogen N67 card (internal ArchiveOCRBench measurement record)
-  - As a `<70%` follow-up comparator on the same 21 pages of Vietnamese Hán-Nôm woodblock imprints (`N65`), **Gemini 4 Hydrogen Low** scored **60.23% strict NES** (median **76.96%**, 2/21 ≥ 95%, 4/21 ≥ 90%, 8/21 ≥ 80%, 13/21 < 80%, range 12.63%–95.22%), **79.21% word F1**, **48.45% chrF**, and **46.87% CER** (`27` `[illegible]` markers) — within −0.74 pp mean NES and +6.82 pp median NES of Gemini Helium Low. Hydrogen N65 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of 16th-century Upper-Rhine Neo-Latin humanist print (1514–1537, `L45`, FoNDUE-LA-PRINT-16, Track 2), **Gemini Helium Low** (first measured reader on `L45`) returned text on all 40/40 pages and scored **93.48% strict NES** (median **93.93%**, 16/40 ≥ 95%, 36/40 ≥ 90%, 40/40 ≥ 80%, range 80.11%–98.27%), **76.23% word F1**, **87.40% chrF**, and **6.75% CER** (`4` `[illegible]` markers). Helium L45 card (internal ArchiveOCRBench measurement record)
-  - On 40 pages of late-10th-century CE (c. 970–999 CE) bilingual Old English + Latin parchment (*Regula Sancti Benedicti*, `N68`, OCCC MS 197, Zenodo 21242748), **Gemini Helium Low** (first measured reader on `N68`) returned text on all 40/40 pages and scored **82.24% strict NES** (median **83.59%**, 33/40 ≥ 80%, 7/40 < 80%, range 59.23%–88.94%), **67.14% word F1**, **81.04% chrF**, and **20.34% CER** (`4` `[illegible]` markers). Helium N68 card (internal ArchiveOCRBench measurement record)
-  - On four earlier print/typescript strata missing a Gemini comparator (`E3` English degraded typescripts, `E4` French 1904 novel, `E5` German 1878 Antiqua, `E6` Arabic 1915 printed book), **Gemini Helium Low** matched or edged GPT-6.2 Sol (low effort) across all four: **E3 95.72% vs 95.53% NES** (WF1 97.75% vs 97.46%), **E4 98.38% vs 98.46% NES** (WF1 92.81% vs 92.93%), **E5 98.68% vs 98.68% NES** (WF1 97.21% vs 97.23%), and **E6 95.65% vs 95.26% NES** (WF1 83.65% vs 82.12%). Cards: E3 (internal ArchiveOCRBench measurement record), E4 (internal ArchiveOCRBench measurement record), E5 (internal ArchiveOCRBench measurement record), E6 (internal ArchiveOCRBench measurement record).
-  - On 20 openings of A.D. 1626 Christian Arabic hagiographical manuscript (*Menologion*, `N69`, Sinai Arabic 423), **Gemini 4 Hydrogen Low** (first measured reader on `N69`, auto-routed for low-resource non-Latin manuscript) returned text on all 20/20 pages and scored **90.68% strict NES** (median **90.67%**, 13/20 ≥ 90%, 20/20 ≥ 80%, range 86.81%–94.47%), **73.73% word F1**, **76.94% chrF**, and **9.46% CER** (`10` `[illegible]` markers). Hydrogen N69 card (internal ArchiveOCRBench measurement record)
-  - On four earlier print/typescript strata scored for standalone Helium cards (`E7` 1893 Russian pre-reform print, `E8` 1899 Greek polytonic print, `E12` 1912 Chinese Nanjing Gazette, `E15` 1969 English Pentagon Papers IV.A.1), **Gemini Helium Low** matched Hydrogen Low on all four: **E7 97.11% vs 97.19% NES** (Sol 97.01%), **E8 97.41% vs 97.22% NES** (Sol 97.42%), **E12 74.18% vs 74.16% NES** (WF1 **94.74%**, Sol 75.39%), and **E15 78.64% vs 78.26% NES** (**34/40** answered with **99.44% median NES**; **6/40** false-positive `copyright_refusal`, trailing Sol 95.54%). Cards: E7 (internal ArchiveOCRBench measurement record), E8 (internal ArchiveOCRBench measurement record), E12 (internal ArchiveOCRBench measurement record), E15 (internal ArchiveOCRBench measurement record).
-  - On 40 pages of 18th-century German Kurrent manuscript (`L46`, `fondue-de-mss-18`, Track 2), **Gemini Helium Low** (first measured reader on `L46`) returned text on all 40/40 pages and scored **88.65% strict NES** (median **89.38%**, 16/40 ≥ 90%, 39/40 ≥ 80%, range 79.24%–93.35%), **72.72% word F1**, **74.55% chrF**, and **11.37% CER** (`106` `[illegible]` markers). Helium L46 card (internal ArchiveOCRBench measurement record)
-  - On four earlier print strata scored for standalone Gemini cards (`L10` Polish print, `L13` verified print, `N23` 1923 Thai envoy report under Helium Low; `E9` Hebrew print under Hydrogen Low): **L10 96.31% NES** (Sol 96.32%, Hyd 96.28%), **L13 97.43% NES** (WF1 **95.30%**, Sol 97.48%, Hyd 94.61%), **N23 95.66% NES** (chrF **97.25%**, WF1 42.33%, Sol 95.80%, Hyd 95.19%), and **E9 95.28% NES** (median **96.72%**, WF1 **93.00%**, Sol 96.14%, prior Hyd 93.11%). Cards: L10 (internal ArchiveOCRBench measurement record), L13 (internal ArchiveOCRBench measurement record), N23 (internal ArchiveOCRBench measurement record), E9 (internal ArchiveOCRBench measurement record).
-  - On four newly frozen strata scored first by **Gemini Helium Low** (`E25` 1940s Italian archival typescripts, `L47` ca. 1864–1868 New Norcia 38c Ngarla–Italian vocabulary, `N71` 1854 *Cherokee Primer* printed syllabary, `N72` 1889–1908 Croatian historical print): **E25 97.91% NES** (20/20 ≥ 95%, WF1 **97.53%**), **L47 92.92% NES** (17/23 ≥ 90%, WF1 **80.59%**), **N71 59.43% NES** (median 56.69%, WF1 30.13%, CER 46.58% — below the 70% threshold, queued for a Hydrogen comparator), and **N72 98.11% NES** (39/39 ≥ 95%, WF1 **96.14%**). Cards: E25 (internal ArchiveOCRBench measurement record), L47 (internal ArchiveOCRBench measurement record), N71 (internal ArchiveOCRBench measurement record), N72 (internal ArchiveOCRBench measurement record).
-  - On seven mostly printed strata on a Colab T4 (`b3-ch-20261216`, 238 pages), the same **CHURRO-3B** capped on only **2/238 pages (0.8%)**, against 19.8% on the handwritten strata above. On print it came close to the cloud readers: **98.66% NES** on 1904 French print (`E4`), **93.83% NES / 97.14% word F1** on degraded 1963 English typescripts (`E3`) and **95.88% NES** on 1899 polytonic Greek (`E8`, against 88.08% for PaddleOCR-VL 1.6 and 15.64% for Apple Vision). On 1887 Bengali verse (`N11`) it trailed PaddleOCR-VL 1.6 (**85.17%** against 91.10% NES). CHURRO-3B print card (internal ArchiveOCRBench measurement record)
-  - Across **158 Unicode scripts**, **GlotOCR Bench** (`arXiv:2604.12978`, Apr 2026, testing early-2026 models such as Gemini 3.1 Flash-Lite and GPT-4.1) showed that most frontier and open-weight models handled **10 to 30 scripts** reliably and hallucinated unrelated characters on lower-resource scripts. Newer frontier models cover more scripts, but the long-tail drop-off still makes a 5-page pilot essential for uncommon historical scripts.
-  - On Arabic documents with marginalia, calligraphy, and numerals (**KITAB-Bench**, ACL 2025, 8,809 samples, testing 2025-era VLMs), complex layout and PDF-to-Markdown conversion stalled around **~65%**.
-  - In the whole-page KITAB-Bench retest, GPT-6.2 Sol Low and Gemini 4 Hydrogen Low scored **3.75%** and **1.68%** character error on 10 HistoricalBooks pages after Arabic normalization. Hydrogen declined to transcribe six of the 10 Hindawi pages. Track how often a route returns a transcription as well as the accuracy of the text it returns. KITAB-Bench retest (internal ArchiveOCRBench measurement record)
-- **What to do:** Pilot three to five representative pages with a cloud or local vision model. Check that it keeps the original script, finishes the page and reads columns in the correct order.
+- **General local VLMs (hosted GPU extension runs):** LightOnOCR-3 hit the
+  8,192-token limit on **17.8%** of pages (1,529 of 8,571; 9.3% in a separate
+  1,844-page hosted GPU subset), PaddleOCR-VL-1.6 on **21.2%** (2,783 of
+  13,147; Archive Processor ships the newer managed PaddleOCR-VL 1.8 download),
+  and OvisOCR3 on **24.7%** (1,919 of 7,754; 16.4% in a separate 1,915-page
+  subset).
+- **Specialist local VLMs can loop too:** Indic-OCR 0.9B hit the limit on
+  **13.0%** of pages (226 of 1,734), CHURRO-3B on **13.8%–19.8%**, and
+  Qari-OCR v0.3 2B on **44.7%** (605 of 1,353).
+- **Non-VLM local readers never loop (`0%` capped pages):** Indra Tiny, full
+  Indra OCR 1.2, Kraken, Honkoku-OCR and Apple Vision (0 of 17,621 extension
+  pages) do not enter autoregressive repetition loops. Non-VLM readers fail in
+  other ways instead: returning blank text on faint or unsupported pages (4.7%
+  of extension pages for Apple Vision) or hitting fixed line-ordering bounds on
+  very dense broadsheets (Indra Tiny's 512-line limit).
 
-### 5. Tables, ledgers, census sheets, and printed forms
-Standard OCR scores measure text as a flat stream of words, which hides broken column alignment. A ledger where every digit is right but shifted one column left is useless for quantitative history.
-- **Evidence:** **WildHandBench** (2026) found roughly **40% structural mismatch** on handwritten tables, and **socOCRbench** (Harvard, 2026) explicitly pairs text accuracy with table-structure scoring (`TEDS`) for historical census sheets, logbooks, and administrative forms.
-- In the December 14, 2026 **ArchiveOCRBench E15** trial, GPT-6.2 Sol Low scored **81.70% NES** on nine Pentagon Papers typescript pages with tables and **99.56%** on the other 31 pages. Word F1 stayed near **98%** in both groups. Check the order of the treaty passages and the association between labels and figures before citing a comparison or exporting a table. Measurement card (internal ArchiveOCRBench measurement record).
-- In the **FineBooks BHL** retest, GPT-6.2 Sol Low and Gemini 4 Hydrogen Low had **2.84%** and **3.14%** character error on the 33 pages without table labels. On the seven table-labeled pages, both exceeded **56%** because the scorer counted extracted cell text as extra wherever the published reference omitted it. Compare OCR with the scan when you need the cell contents and their alignment. FineBooks BHL retest (internal ArchiveOCRBench measurement record)
-- **What to do:** Treat automated extraction of dense ledgers and handwritten tables as a first pass. Verify column alignment on a sample before exporting or aggregating numbers.
+Of local-VLM groups scoring below 60% character similarity, **78%–93%**
+contained capped pages. In pure loop-collapse cases (16–26 groups per general
+VLM family), the same model read uncapped pages of the same material at 60%
+character similarity or higher—meaning the script itself was readable, and only
+the decoding loop ruined the page.
 
-### 6. Human disagreement and "diplomatic vs. normalized" ground truth
-Even expert historians do not always agree character-for-character on difficult historical hands.
-- **Evidence:** On 36 double-keyed German Kurrent pages in **Kurrent Pages** (2026), two human transcribers differed by **6.4% CER**. Likewise, **Editio-Bench v2.1** (2026) and **Paleo-Bench** (2026) score diplomatic readings separately from normalized or abbreviation-expanded readings.
-- The ICDAR medieval retest measures recognition after the line boundaries are supplied. Use a whole-page pilot to check whether a reader can also find the lines and read them in the right order. ICDAR retest (internal ArchiveOCRBench measurement record)
-- **What to do:** Decide before a large batch whether you need **searchability** (finding names, dates, and themes in Archive Reader—where 85%–95% accuracy is already transformative) or **publication-grade transcription** (which always requires human verification against the scan).
+**How to rescue looping pages:**
 
----
+- **Switch readers rather than shrinking the image.** Rerunning the *same*
+  local VLM at half resolution failed to break the loop on **57%–85%** of
+  capped pages in rerun tests.
+- **Try a second local VLM first on multi-model Macs.** On 259 overlapping
+  extension groups, routing capped pages from PaddleOCR-VL or OvisOCR3 to
+  LightOnOCR-3 recovered **+4.6 to +4.8 percentage points** overall while
+  clearing repetition caps.
+- **Use a non-VLM local reader on supported scripts when only one VLM is
+  installed.** For printed Latin, Cyrillic, Arabic, Devanagari or Thai, falling
+  back from a looping VLM to a non-VLM local reader (such as Indra Tiny or
+  Apple Vision) recovers readable text with zero loop risk; if scans may leave
+  your Mac, a cloud reader also clears local VLM loops.
+- **Pilot on your own Mac.** Hosted GPU runs use 16-bit serving; Mac-local
+  quantized models can show different (and sometimes higher) loop rates on
+  dense layouts, so inspect output length and repeated lines during your
+  five-page pilot.
 
-## Choosing the right reader in Archive Processor
+## Non-Latin script guide: local vs. cloud boundaries
 
-Choose a reader in the **Setup Wizard** or pick a preset in **Settings ▸ General**.
+The routing table below summarizes extension-corpus averages across **977
+scored groups** (mixing Tier 1 externally verified and Tier 2 unverified human
+references; cloud averages include colleague command-line benchmark runs, and
+per-family coverage varies because harder collections are routed to cloud
+readers more often). Local VLM and specialist numbers come primarily from
+hosted GPU runs, so treat them as a starting map and test on your own scans.
+*(For Latin-script material—446 extension groups—general local VLMs average
+71.7%–76.8% overall and much higher on clear print, while cloud readers average
+88.5%–88.9% and help most on historical handwriting, Fraktur/blackletter and
+forms.)*
 
-| Your material | Best starting choice in Processor | Why & what to watch for |
+| Routing tier | Scripts (extension groups) | Local reader performance | Cloud performance & practical guidance |
+|---|---|---|---|
+| **Local generalist or built-in strong** | Modern Cyrillic (56), Devanagari (31), Thai (9) | **Cyrillic:** LightOnOCR-3 81.8%, OvisOCR3 73.4%, Apple Vision 68.1%, PaddleOCR-VL-1.6 65.7%. **Devanagari:** Apple Vision 74.7% (leads Indic-OCR 0.9B 67.4% by +6.0 pp across 28 overlapping printed groups). **Thai:** Apple Vision 70.2%, LightOnOCR-3 62.2%. | Cloud reaches 89.6%–95.4% (Cyrillic), 76.6%–87.3% (Devanagari) and 93.6%–95.8% (Thai). Pilot locally first; move to cloud for cursive hands, dense tables or heavy degradation. |
+| **Local viable with a specialist or script-matched VLM** | Non-Devanagari Indic: Kannada (10), Gurmukhi (5), Telugu (11), Gujarati (7), Tamil (13), Bengali (22), Malayalam (10) | Built-in non-VLM readers and OvisOCR3 collapse (1%–29%); LightOnOCR-3 is uneven (73.1%–77.0% on Bengali/Gurmukhi, 56.6%–59.2% on Gujarati/Tamil, under 11% on Kannada/Malayalam/Telugu). Managed specialist **Indic-OCR 0.9B** (`altslate Indic OCR`) reaches **79.5%** Kannada, **78.8%** Gurmukhi, **75.9%** Telugu, **71.2%** Gujarati, **70.3%** Tamil, **60.7%** Bengali and **55.2%** Malayalam (`emem Indic OCR` also scored well in single-group pilots). | Cloud reaches 86.9%–98.1% across these seven scripts. Install an Indic specialist before assuming local OCR cannot read your collection, and watch for repetition loops on numeric arithmetic tables. |
+| **Local viable with a specialist or script-matched VLM** | Chinese (19 Han/Classical, 12 Traditional), Japanese (30) | **Chinese:** PaddleOCR-VL-1.6 and OvisOCR3 lead local VLMs on modern print (Paddle beats LightOnOCR-3 by +7.5 pp across 15 overlapping CJK groups; OvisOCR3 averages 68.1% on Traditional Chinese). Vertical columns break horizontal-only readers. **Japanese:** splits sharply by era and layout (see below). | Cloud reaches 66.5%–75.8% on Chinese (higher on modern print, lower on classical vertical spreads) and 77.8%–84.1% on Japanese. |
+| **Local mixed; verify carefully** | Arabic script: Arabic, Persian, Ottoman, Ajami (99); Tibetan (14) | **Arabic script:** Apple Vision 56.9%, LightOnOCR-3 48.0%, PaddleOCR-VL-1.6 36.2%, OvisOCR3 31.5%. **Avoid Qari-OCR v0.3 2B** as an Arabic default: it averaged **25.4%** (73 of 76 groups below 60%, 44.7% capped pages). **Tibetan:** general local readers fail (3.0%–32.7%); managed specialist **BDRC Tibetan OCR** reached **94.0%** in a two-group hosted GPU pilot (small sample—pilot first). | Cloud averages 75.3%–75.5% on Arabic script (dropping sharply on cursive correspondence and Ajami manuscripts) and 66.5% on Tibetan. |
+| **Cloud often needed** | Odia (5), Hebrew & Yiddish (36), Greek (36), Armenian (12), Sinhala (4), Ethiopic (4), Historical Korean/Hangul (10), Early Cyrillic (6) | General local readers collapse (under 30% on almost every script here). Even Indic specialists struggle on **Odia** (Indic-OCR 0.9B 40.3%, four of five groups below 60%), and Surya Fidel averaged 19.5% across 3 Ethiopic groups. Matched historical **Kraken** packs can read specific baseline hands (e.g., 63.2% on 16th-century Greek minuscule), and CPU readers show useful results on some [Hebrew and Yiddish print](#hebrew-and-yiddish-print-on-a-mac). | Cloud reaches 96.3%–98.3% (Sinhala), 73.2%–88.3% (Odia), 78.1% (Armenian), 70.7%–80.7% (Ethiopic), 58.4%–75.7% (Greek), 66.6%–67.3% (Hebrew/Yiddish), 55.3%–58.5% (early Cyrillic) and 41.8%–52.6% (historical Hangul). |
+| **Cloud required; inspect script fidelity** | Coptic (9), Georgian (4), Syriac (6) | Local readers collapse (2%–11%; Coptic Calamari averaged 11.1% across 9 groups). | Cloud is mixed: 43.8%–83.1% on Coptic, 45.3% on Georgian and 28.6%–41.4% on Syriac. On Coptic, inspect the actual letters—even cloud models occasionally substitute visually similar Greek or Cyrillic codepoints. |
+| **Universal frontier wall (human reading)** | Aksara Jawa (Javanese script), Balinese palm-leaf (*lontar*), and ultra-low-resource scripts or damaged non-paper supports (e.g., Newar, Old Turkic, Ogham, ancient papyri, incised birchbark, incantation bowls) | Every tested local family collapses (0%–20%). | Every tested frontier cloud family also collapses (typically 0%–29%). Plan for human transcription. Watch for **fluent-script hallucination**: Gemini can emit full-length, script-consistent text with near-zero accuracy and no `[illegible]` markers, whereas GPT-6.2 Sol more often flags unreadable passages `[illegible]`. |
+
+### Hebrew and Yiddish print on a Mac
+
+For Yiddish print or typescript, try Tesseract with its `yid` model
+(`tessdata_best`) on a few representative scans. Its Mac CPU test averaged
+**78.80% character similarity** across four equally weighted Tier 1 groups
+(107 pages), with group scores from 59.85% to 92.64%. PaddleOCR-Hebrew
+averaged **72.37%** on the same pages and scored lower in all four groups.
+On a separate 35-page Tier 1 Hebrew print group, Pleias-OCR reached
+**80.95%**, Tesseract `heb` **75.02%** and PaddleOCR-Hebrew **65.78%**. All
+three were tested outside Archive Processor.
+
+Inspect column order and vowel marks before relying on the output. Tesseract
+loses much of its score on some pointed Hebrew pages in the marks themselves,
+and PaddleOCR-Hebrew omits them. Neither reads historical Hebrew handwriting
+usefully (**21.85%** and **16.64%** on a 12-page Tier 2 group). Try a separate
+reader for cursive material and check the results against the scans.
+
+### Historical vs. modern Japanese print
+
+Japanese sources cannot be routed by language alone because pre-modern vertical
+books and modern horizontal print behave like opposite worlds for local OCR:
+
+- **Edo-period vertical woodblock print and *kuzushiji* manuscripts:** General
+  local VLMs struggle badly, and even frontier cloud models can lag on dense
+  cursive or heavily glossed woodblock pages. The managed specialist
+  **Honkoku-OCR** (`Honkoku Kuzushiji OCR`, `0%` capped pages) is built for
+  vertical historical Japanese: in hosted GPU tests it reached **90.4%** on a
+  12-page Tier 1 Edo woodblock print group where LightOnOCR-3 scored 14.3%, and
+  **68.4%** on a 13-page Tier 1 medieval Japanese manuscript group where
+  general local VLMs scored 9.6%–22.9% and Gemini scored 28.6% (colleague
+  command-line run).
+- **Postwar and modern horizontal Japanese print:** Vertical-trained
+  Honkoku-OCR collapses on horizontal pages (**8.2%–27.4%** across 10-page
+  Tier 1 groups), whereas general local VLMs (**86.4%–89.6%**) and built-in
+  non-VLM readers (**92.1%**) read modern horizontal Japanese cleanly.
+- **Mixed vertical-and-horizontal editions:** Modern scholarly editions that
+  mix vertical main text with horizontal commentary trip Honkoku-OCR's reading
+  order (18.2% character similarity despite 81.9% word F1 on a 12-page Tier 1
+  group); frontier cloud models handle mixed direction far better (92.0% on
+  Gemini in a colleague command-line run).
+
+Across eight Japanese groups evaluated by both readers, a rule that routed
+historical vertical woodblock and *kuzushiji* to Honkoku-OCR and modern
+horizontal print to LightOn scored **85.37% strict character similarity**.
+The paired gains were **25.45 percentage points** over LightOn (95% CI
+7.35–49.97) and **24.03 points** over Honkoku-OCR (95% CI 5.51–46.24).
+The routing rule was chosen after examining those same groups. Its performance
+on fresh groups remains untested.
+
+## Reading-order and convention diagnostics
+
+Use the gap between **word F1** (order-independent word overlap) and
+**character similarity** (sequence-sensitive normalized edit similarity, or
+NES) to diagnose *why* a page looks poor before switching models:
+
+- **High word F1 with low character similarity (`word F1 − character similarity
+  ≥ 15 percentage points`, especially word F1 ≥ 65% while character similarity
+  is below 60%):** The reader is recognizing the words accurately but **scrambling
+  their sequence**. Across the benchmark corpus this pattern accounted for 41
+  Apple Vision groups (28 with word F1 ≥ 65%), 18 Gemini groups, 16
+  PaddleOCR-VL groups, 12 LightOnOCR-3 groups, 7 OvisOCR3 groups, 5 GPT-6.2 Sol
+  groups, and dense broadsheets where Indra Tiny hit its 512-line ordering
+  limit (35.6% character similarity despite 91.0% word F1 on the 15-page public
+  baseline newspaper group).
+  - *Multi-column newspapers and periodicals:* Switch to layout/region reading
+    rather than whole-page transcription.
+  - *Un-split two-page manuscript openings:* Split landscape spreads into
+    single pages before OCR; benchmark comparisons showed roughly a 9
+    percentage point reading-order penalty on un-split spreads.
+  - *Parallel bilingual columns, wordlists and tables:* Verify whether the
+    reader serialized column-by-column or row-by-row. Even structured local
+    table extractors (such as Granite Docling V2 2B and full Indra OCR 1.2)
+    struggled to place merged multi-row/multi-column cells (`rowspan`/`colspan`)
+    accurately in high-span table tests, so verify dense ledgers against the
+    scan.
+  - *Marginalia, glosses and scholia:* Dense side-margin apparatus depresses
+    whole-page sequence accuracy even for frontier cloud readers (68.1% mean
+    across marginalia groups); read margin notes separately when placement
+    matters.
+- **High character similarity with low space-delimited word F1:** On scripts
+  that do not put spaces between words—such as Thai, Burmese, Coptic, Old
+  Church Slavonic *scriptio continua*, or traditional unspaced Ethiopic
+  word-separators—a low word F1 score reflects word-segmentation conventions
+  rather than misread letters. Similarly, differences in vocalization marks,
+  historical diacritics or abbreviation expansion can shift strict character
+  similarity by **7–18 percentage points** without meaning the reader misread
+  the base letters.
+
+## Copyright-filter refusals on historical works
+
+Cloud safety filters occasionally block **out-of-copyright** historical
+material whose text has been digitized online (early modern print, 19th-century
+letters, and 20th-century typescripts):
+
+- Across the extension benchmark, **Gemini** triggered **171+ confirmed
+  copyright or recitation refusals** across historical works from as early as
+  the 16th century. On heavily affected groups, Gemini read the unrefused
+  pages at **87%–98%** character similarity while refusals pulled whole-group
+  completeness down to **7.5%–48.2%**.
+- **Retrying Gemini rarely clears a recitation block.** By contrast, **Claude
+  Sonnet 5.6** (0 refusals), **GPT-6.2 Sol** (0 refusals) and **local VLMs**
+  (0 refusals, scoring **86.8%–96.7%** on refused historical print and letter
+  groups) transcribed those pages cleanly.
+- **Configure a fallback reader in Archive Processor:** Archive Processor
+  detects Gemini recitation and block refusals instead of silently saving blank
+  pages. On direct-API Gemini runs, it automatically routes a refused page to a
+  second configured provider (Claude, OpenRouter, OpenAI or Mistral). On
+  subscription command-line Gemini runs, it falls back across other installed
+  subscription tools (Claude or Codex), configured API keys, or—when no second
+  cloud route exists—an installed managed local reader. If you run Gemini with
+  no second reader configured, refused pages are marked failed so you can
+  re-read them with a local VLM or another cloud provider.
+
+## What the benchmark examples tell you
+
+The examples below give aggregate results by material type. The Atlas publishes
+the documented 895-page baseline separately from the sealed extension tests.
+Extension source identities, scans and reference transcriptions stay sealed.
+
+**Character similarity** (normalized edit similarity, or NES) compares
+characters in sequence. **Word F1** measures word overlap regardless of order.
+A high word score alongside low character similarity flags a reading-order
+problem (see [Reading-order and convention
+diagnostics](#reading-order-and-convention-diagnostics)), and a high character
+score can still miss names or terms you want to search for.
+
+**Tier 1** uses an externally verified human reference. **Tier 2** uses a
+human-prepared reference without independent verification, so treat the
+scores with extra caution. A **specimen** has fewer than ten pages and
+illustrates a particular case. Specimens are excluded from averages that
+require at least ten pages per group.
+
+| Material and reference | Measured result | What to check on your scans |
 |---|---|---|
-| **Clean Latin-script print or crisp typescripts** | **Fast & Free** (Apple Vision) | A quick offline starting point. Apple Vision scored 98.10% character similarity on 35 French and Italian book pages and 94.89% on 27 German pages. On 40 leaves of Swahili print from 1870, it scored 97.07% character similarity and 92.28% word F1. Rebuilt print results (internal ArchiveOCRBench measurement record) · Swahili comparison (internal ArchiveOCRBench measurement record) |
-| **Degraded print, Fraktur, carbon typescripts, or modern cursive** | **Local HD** (for example, Qwen3.5 9B or Qwen3-VL 8B) | Start with a representative sample that includes the faintest or messiest pages. |
-| **Multi-column newspapers, dense ledgers or mixed archival boxes** | **Cloud**, or **Local HD** for local processing | Check column order and table alignment on five sample pages. |
-| **Pre-1900 handwriting** (German Kurrent, English secretary hand, Dutch and Romance archival hands, medieval charters) | **Cloud** for a mixed collection. Consider a handwriting specialist such as Kraken or Transkribus for a large collection in one hand. | Include examples of different hands and check surnames, dates and abbreviations on the scans. |
-| **Non-Latin print and manuscripts** | **Cloud**, or pilot a local vision reader on clean print | Check script accuracy, completion and reading order. The PaddleOCR-VL 1.6 results above show how much performance can vary across these sources. |
+| Multi-column Indonesian newspapers, 40 pages, Tier 1 | GPT-6.2 Sol at Low effort, run through a subscription, reached 86.38% word F1 and 35.60% character similarity. | Check the sequence of articles and where each one ends. |
+| Gujarati book print, 40 pages and a separate 12-page group, both Tier 1 | altslate Indic OCR (Indic-OCR 0.9B) reached 89.99% and 85.27% character similarity in hosted GPU tests. Archive Processor offers this reader as a managed local download. | Try the local reader on your own typesetting and scan quality. Its Mac performance may differ from the hosted tests. |
+| Javanese in the Latin alphabet, 13 pages, Tier 1 | LightOnOCR-3 reached 95.75% character similarity on a hosted GPU. | Confirm the script before applying the result to other Javanese material. |
+| Javanese in Aksara Jawa, 40 pages, Tier 1 | On this group GPT-6.2 Sol at Low effort, run through a subscription, scored 5.89% character similarity. The built-in Apple Vision reader scored 2.20%. | Inspect whether the reader produces Javanese letters and plan for human reading when it fails. |
+| Jawi manuscript, 10 pages, Tier 2 | PaddleOCR-VL 1.6 reached the output limit on eight pages in a hosted GPU run. A separate Qari OCR pilot on three pages from this group hit its 8,192-token output limit on all three and stopped before the full run. | Check completeness before relying on a reader's apparent fluency. The three-page pilot is a diagnostic, outside the benchmark averages. |
+| Thai historical material, six-page specimen, Tier 2 | Gemini Helium at Low effort reached 94.65% character similarity and 28.63% word F1. A colleague ran the benchmark through a command-line tool with the Archive Processor setup prompt. | Check word spacing and search on a larger sample before choosing a reader. |
 
-**French typescripts and German Fraktur or Kurrent, December 22, 2026.** Whole-page Apple Vision reached 95.16% exact-word F1 on 28 French literary typescripts. It reached 30.62% on 40 Fraktur newspaper front pages, 11.14% on 40 handwritten French marriage records and 1.70% on 40 Kurrent council minutes. Test known names and terms on each material before reusing the same OCR settings across a mixed collection. Measurement card (internal ArchiveOCRBench measurement record).
+Benchmarks run by colleagues through a command-line tool are labelled as such.
+They measure model output under the stated prompt and settings. Reference
+quality is assessed separately. Check which reader and run setting produced an
+Atlas result before using it to choose a reader in the app.
 
-**Wartime and postwar typescripts, December 22, 2026.** Apple Vision reached **94.07% exact-word F1** on 32 Danish diplomatic pages, **68.50%** on 40 Czech archival pages, and **41.81%** on 30 Hungarian testimony pages. On those same draws, PaddleOCR-VL-1.6 reached **86.35%** (Danish), LightOnOCR-3 4B **90.54%** (Czech), and OvisOCR3 **66.24%** (Hungarian). Check search terms on pages from each collection before committing to an OCR route. Measurement card (internal ArchiveOCRBench measurement record).
+## Verify the text before using it
 
-**Historical Cyrillic print, December 22, 2026.** On the same scans, Apple
-Vision and OvisOCR3 reached **73.00% and 84.96%** exact-word F1 on 20 Belarusian
-pages, **92.39% and 84.91%** on 40 pages of a 1937 Ukrainian memoir, and
-**55.00% and 88.95%** on 28 pages of pre-reform Russian print. Check names
-and search terms in their original spelling. Vision omitted every
-Belarusian **ў** and Russian **ѣ** in its outputs for these draws.
-Measurement card (internal ArchiveOCRBench measurement record).
-
-**South Australian multilingual print and Middle French manuscripts.**
-Apple Vision reached 98.32% exact-word F1 on 24 pages of 1879 Latin-script
-print. On 33 fifteenth-century manuscript pages it reached 12.32%, while
-Gemini Helium Low reached 74.56%. If your collection mixes print and
-handwriting, sample both before choosing a reader for keyword search.
-Measurement card (internal ArchiveOCRBench measurement record).
-
-**Nineteenth-century French cursive.** On the same 24 scans, exact-word F1
-was 33.80% for Apple Vision, 56.23% for PaddleOCR-VL 1.6 and 94.87% for Gemini
-Helium Low. Pilot the reader on several hands from your own collection and
-check surnames and abbreviations before using the output for search.
-Measurement card (internal ArchiveOCRBench measurement record).
-
-**Early German Fraktur book print.** On the same 33 scans from 1603–1784,
-Apple Vision scored 43.64% exact-word F1, PaddleOCR-VL 1.6 scored 54.00%, and
-both Gemini readers scored about 75%. For similar books, verify known words
-and names against the scans before relying on whole-page Vision for keyword
-search. Measurement card (internal ArchiveOCRBench measurement record).
-
-**Historical Latin-script print, December 22, 2026.** For keyword search, check a few known words and names across the fonts in your collection. In whole-page Apple Vision trials, exact-word F1 reached 90.65% on Māori–English book print and 77.83% on French long-s letterpress, although both scored about 93% in character similarity. It reached 32.63% on Latvian blackletter and 45.01% on a periodical mixing Gaelic and Roman type. Measurement card (internal ArchiveOCRBench measurement record). On 40 pages of a 1945 Papiamentu–Dutch dictionary, Vision reached 94.38% character similarity and 84.77% exact-word F1 across both languages. Try known headwords as search terms and verify the hits against the scans. Dictionary measurement (internal ArchiveOCRBench measurement record).
-
-**Nineteenth-century multilingual reference works, December 22, 2026.** On a Nahuatl–Spanish grammar, PaddleOCR-VL-1.6 reached 85.69% exact-word F1 and Apple Vision reached 81.71%. On a printed work documenting Indigenous Australian languages, Vision reached 79.65% and PaddleOCR reached 65.15%, with an uncertain gap and 11 PaddleOCR replies at the output limit. These page scores combine all languages on a page. Try known Indigenous-language headwords and check the hits against the scans before relying on keyword search. Measurement card (internal ArchiveOCRBench measurement record).
-
-**Pacific language reference works, December 22, 2026.** PaddleOCR-VL-1.6 led Apple Vision on full-page character similarity for Kanak–French wordlists (81.29% vs. 53.15%, 21 pages) and a Mota–English dictionary sample (95.50% vs. 78.89%, 20 pages). Exact-word F1 was closer at 89.32% vs. 86.14% and 97.91% vs. 89.50%. Start with PaddleOCR for a transcript of these editions and check the headwords you need against the scans. Measurement card (internal ArchiveOCRBench measurement record).
-
-**Arabic poetry and Māori–English print.** On 40 Arabic poetry pages, Apple
-Vision scored 80.63% exact-word F1 and 72.62% character similarity. Check verse
-order against the scan when using the OCR for quotation. On a separate
-22-page Māori–English volume, Apple Vision and PaddleOCR-VL 1.6 reached 97.92%
-and 98.83% exact-word F1. Check macrons and names against the print when exact
-spelling matters. Paired measurement (internal ArchiveOCRBench measurement record).
-
-**Four historical manuscript draws, December 22, 2026.** Apple Vision returned text on every page, but mean exact-word F1 was 44.52% on the Muisca–Spanish vocabulary, 14.05% on English Civil War petitions, 1.26% on Finnish land law and 12.97% on the Slovenian beekeeping manuscript. On a similar manuscript, check known words against the page images before using whole-page Apple Vision for search. Measurement card (internal ArchiveOCRBench measurement record).
-
-**English cursive fieldnotes.** On 40 pages from one fieldworker in 1977,
-Apple Vision returned text on every scan and reached 43.64% exact-word F1.
-PaddleOCR-VL 1.6 reached 87.86% on the same scans, and both Gemini readings
-reached about 97%. Pilot those readers on representative pages before relying
-on OCR to find names and terms in similar fieldnotes.
-Measurement card (internal ArchiveOCRBench measurement record).
-
-**Quechua–English letterpress and Portuguese trial manuscripts.** On 40
-bilingual print pages, Apple Vision reached 92.85% exact-word F1 with 70.70%
-character similarity. Try it for keyword search and verify the order of
-parallel columns against the scan before quoting. On 40 handwritten
-Portuguese trial pages, Vision reached 20.33% exact-word F1 and PaddleOCR-VL
-1.6 reached 30.05%. For similar trial records, test known names on sample pages
-before relying on OCR search.
-Measurement card (internal ArchiveOCRBench measurement record).
-
-**Nineteenth-century Slovenian print.** On the same 23 pages, OvisOCR3 reached 94.49% exact-word F1 and Apple Vision reached 82.96%. This single-volume comparison favours testing OvisOCR3 when exact spellings matter for search. Paired measurement (internal ArchiveOCRBench measurement record).
-
-**Fifteenth-century Italian manuscripts.** Apple Vision returned text on all 34 scans from five codices, with 33.32% mean exact-word F1. Verify known names and words against the scans before relying on its output for keyword search. Measurement card (internal ArchiveOCRBench measurement record).
-
-**English Civil War petitions.** On the same 20 scans, Mac-local PaddleOCR-VL 1.6 scored 44.29% exact-word F1 versus 14.05% for Apple Vision. Check names and spelling against the scans before using the OCR for keyword search. Paired measurement (internal ArchiveOCRBench measurement record).
-
-**Readers under evaluation, December 16, 2026.** On the separate 96-page owner panel, CPU Indra OCR 1.2 scored **84.76% NES** at a median **0.239 seconds per page**. Indra Tiny scored **78.82%** at **0.165 seconds per page**. On a 12-page pilot drawn from that panel, the Mac version of **PaddleOCR-VL 1.8 (8-bit)** scored **85.77%** at a median **4.40 seconds per page**, the highest similarity among the eight tested routes on those pages. These figures describe benchmark trials. The table above lists the options to start with in Processor. Indra and compact-reader measurement card (internal ArchiveOCRBench measurement record).
-
-**Western Yiddish Vaybertaytsh print.** On 40 pages of the 1737 Amsterdam
-Ashkenazi community regulations (*Takkanot*), Apple Vision returned sparse
-Latin/numeric fragments in 10.67 seconds with zero Hebrew-script letters
-(1.12% character similarity, 0.10% exact-word F1), and PaddleOCR-VL 1.6 on Mac
-also failed (2.12% character similarity). GPT-6.2 Sol scored 90.95% character
-similarity (69.02% exact-word F1) and Gemini 4 Hydrogen Low scored 87.78% on
-the same pages. Use a cloud reader (or a Hebrew/Yiddish HTR specialist) rather
-than Apple Vision or PaddleOCR-VL 1.6 for historical Yiddish print.
-Measurement card (internal ArchiveOCRBench measurement record).
-
-**Spanish periodical print with tables.** On 35 pages of the 1893 *Revista del
-Jardín Zoológico de Buenos Ayres*, Apple Vision scored 89.89% character
-similarity and 92.14% exact-word F1 in 10.40 seconds, ahead of PaddleOCR-VL 1.6
-on Mac (87.94%). Its median page scored 97.1%; four inventory-table pages fell
-to 30–47% because Vision's reading order does not follow the table's columns.
-GPT-6.2 Sol scored 97.48% and Gemini 4 Hydrogen Low 94.61%. For running prose
-Apple Vision is a fast local choice; check tables by eye or use a cloud reader.
-Measurement card (internal ArchiveOCRBench measurement record).
-
-**Indonesian newspapers.** On 40 full broadsheet scans from 1960–1965
-(*Bintang Timur*, *Duta Masjarakat* and *Indonesia Merdeka*), Apple Vision
-returned text on every page in 20.58 seconds and averaged 21.77% exact-word F1
-and 15.97% character similarity, capturing about a fifth of the reference
-characters on the dense multi-column pages. PaddleOCR-VL 1.6 on Mac returned
-empty text on all 40 pages, while GPT-6.2 Sol averaged 86.38% word F1. For
-dense multi-column historical newspapers on Mac, crop articles or use a cloud
-reader rather than relying on whole-page Apple Vision for keyword search.
-Measurement card (internal ArchiveOCRBench measurement record).
-
-**Hawaiian print.** Apple Vision read all 35 pages of the 1916–1917
-*Fornander Collection* sample in 8.36 seconds and scored 97.19% character
-similarity and 98.63% exact-word F1. PaddleOCR-VL 1.6 on Mac scored 97.93%
-and 97.87%. For similarly clear Hawaiian print, Vision is a fast offline
-starting point for keyword search. Check names and diacritics against the
-scans before quoting. Measurement card (internal ArchiveOCRBench measurement record).
-
-**Urdu Nastaliq print.** On 40 leaves from six publications of the 1860s and
-1880s, Apple Vision returned Arabic-script letters on every page and scored
-46.40% character similarity and 5.71% exact-word F1. GPT-6.2 Sol scored
-90.05% and 74.11% on the same leaves. Try known names and terms on a sample
-before relying on Apple Vision for keyword search in similar print.
-Measurement card (internal ArchiveOCRBench measurement record).
-
-**Danish parish registers.** On 40 Ål register openings from 1692–1720,
-Apple Vision returned text on every scan in 8.18 seconds and averaged
-14.70% character similarity and 4.83% word F1. GPT-6.2 Sol averaged 69.91%
-and 65.89% on the same scans and scored higher on both measures on every
-opening. For similar pages, check a manually read sample before relying
-on Vision for keyword search. Verify names and dates against the scans
-before using any OCR reading in a family history or dataset.
-Apple Vision measurement (internal ArchiveOCRBench measurement record) ·
-Sol measurement (internal ArchiveOCRBench measurement record).
-
-**Hausa Ajami poetry.** On 40 photographed pages of Aliyu Namangi’s
-*Infiraji 4*, GPT-6.2 Sol reached 9.42% character sequence similarity
-and 0.28% word F1. Removing combining marks raised Sol’s similarity to
-11.40%. Gemini 4 Hydrogen Low scored 21.40% similarity and 1.55% word F1
-on the same scans. Apple Vision reached 26.51% similarity on the Mac, but
-scored 0.21% word F1 and recovered exact words on only five of 40 pages.
-Use a manually checked sample before relying on keyword search for similar
-material. Sol measurement (internal ArchiveOCRBench measurement record) ·
-Hydrogen comparison (internal ArchiveOCRBench measurement record) ·
-Apple Vision measurement (internal ArchiveOCRBench measurement record).
-
-**Swahili Ajami poetry.** On 40 handwritten pages of *Utendi wa Jaʿfar*
-(Manuscript R, `N52`), Gemini 4 Hydrogen Low returned Arabic-script text
-on all 40 pages with exact line counts and zero marginal-numeral leakage,
-scoring **69.74% strict NES** (**22.92% word F1**, **30.57% CER**). Most
-of the strict error comes from dense Swahili vowel marks (harakat) and
-extended Ajami consonants (`U+06A0`, `U+067E`): stripping combining marks
-raises Hydrogen to **87.52% NES** and **51.18% word F1**. Even though it
-far outperforms West African Ajami strata, vocalized Swahili Ajami still
-needs specialist review before relying on exact words.
-Hydrogen N52 card (internal ArchiveOCRBench measurement record).
-
-**Armenian print.** On 40 pages of Shushanik Kurghinian’s 1907 poetry
-collection (*The Bells of Dawn*, fascicle I, `N16`), Apple Vision does
-not recognize Armenian script (7.45% character similarity, 0.00% exact-word
-F1). Under the exact same generic panel prompt, GPT-6.2 Sol scored 90.09%
-strict NES (81.69% word F1) and Gemini 4 Hydrogen Low scored **97.54%
-strict NES** (**96.60% word F1**, **2.47% CER**), beating Sol on all
-40/40 pages (+7.46 pp NES, +14.91 pp word F1). Use a cloud reader rather
-than Apple Vision for historical Armenian print.
-Hydrogen N16 card (internal ArchiveOCRBench measurement record) ·
-Rebuilt print batch 3 (internal ArchiveOCRBench measurement record).
-
-**Korean historical print.** On 40 validated pages across four c. 1897–1923
-Hangul/Hanja editions (`N9`: 1923 translated novella, 1909 elementary reader,
-1913 woodblock spread, c. 1897 wooden movable-type geography textbook),
-GPT-6.2 Sol remains the strongest measured cloud reader at **73.64% strict
-NES** (**91.91% word F1**). Under the exact same generic panel prompt,
-Gemini 4 Hydrogen Low scored **64.56% strict NES** (**88.96% word F1**,
-**45.50% CER**, −9.08 pp NES and −2.96 pp word F1 paired vs Sol, `p ≤ 0.0002`),
-well ahead of PaddleOCR-VL 1.6 (30.76% NES) and Apple Vision (2.18% `ko-KR`).
-Hydrogen reached **87.61% NES / 95.04% word F1** on the 1923 modern-layout
-novella but dropped to **49.17%–52.94% NES** on the vertical woodblock and
-movable-type spreads due to archaic Hangul jamo modernization (*araea* `ㆍ`)
-and vertical column/gloss ordering; check reading order and archaic spelling
-before relying on sequence accuracy for pre-1920 Korean print.
-Hydrogen N9 card (internal ArchiveOCRBench measurement record) ·
-Rebuilt print batch 3 (internal ArchiveOCRBench measurement record).
-
-**Amharic chronicle manuscript.** On 40 handwritten folio sides of *The History
-of the Land of Gondar* (BnF Éthiopien 616, copied in 1932, `N41`), Gemini 4
-Hydrogen Low (first measured reader on `N41`) returned Ethiopic-script text on
-all 40/40 pages with zero Latin or corner-foliation leakage (`+0.51%` total
-character length vs reference), scoring **69.76% strict NES** (**0.00% strict
-word F1**, **30.24% CER**). The strict word-F1 collapse and ~15.9 pp of the
-strict NES gap come from spacing convention: Hydrogen emitted traditional
-unspaced Ethiopic word separators (`፡` without a trailing ASCII space), whereas
-the *Beta maṣāḥǝft* TEI reference inserts an ASCII space after every `፡` and
-`።`. Normalizing Ethiopic punctuation spacing raises Hydrogen to **85.62% NES**
-and **57.76% word F1** (**83.21%** Ethiopic-letters-only NES) — strong enough
-for a usable draft on clear 20th-century Amharic manuscripts, provided search
-and indexing treat `፡` as a word boundary.
-Hydrogen N41 card (internal ArchiveOCRBench measurement record).
-
-**Mauritian Creole printed folklore (and false recitation blocks on public-domain print).** On 20 validated 1888 recto pages of Charles Baissac’s *Le Folk-lore de l’Île-Maurice* (Port Louis, Mauritius, `L20`; 5 full-page Creole rectos and 15 end-of-tale Creole pages with French editorial footnotes), Gemini 4 Hydrogen Low (first measured reader on `L20`) read all **18/20** answered pages at near-verbatim fidelity — **99.77% answered NES** (**99.43% answered word F1**, **0.23% answered CER**, **18/18 ≥ 99.20%**, **8/18** exact **100.00%** matches, **0** header leaks, and **3/4** literal 1888 typographical errors preserved). However, on the **2/20** densest full-page Creole rectos (`p035` and `p037`), Gemini’s content safety filter falsely blocked the 1888 public-domain book as “resembling existing copyrighted material,” pulling the 20-page strict average down to **89.79% NES** (**89.48% word F1**, **10.21% CER**). As with the Pentagon Papers (`E15`), historians batch-running Gemini on public-domain printed editions that also exist as online digital texts should detect refusal responses automatically and fall back to a local or open-weight reader for any refused page.
-Hydrogen L20 card (internal ArchiveOCRBench measurement record).
-
-**Malagasy archival poetry typescripts and handwriting.** On 20 archival leaves of Jean-Joseph Rabearivelo’s *Poèmes épars en malgache* (1925–1928, Antananarivo, `L37`; 19 faded typescripts + 1 cursive handwritten manuscript leaf `p12`), Gemini 4 Hydrogen Low (first measured reader on `L37`, **0/20** refusals) scored **94.72% strict NES** (**92.42% word F1**, **5.42% CER**, **20/20 ≥ 85.16%**, **13/20 ≥ 95%**, median **96.21%**), with the cursive handwritten leaf (`p12`, **96.27% NES**) and two-column typescript (`p17`, **96.65% NES**) both outperforming the 19-leaf typescript mean (**94.64% NES**). Most of the remaining ~5.3 pp gap comes from diplomatic fidelity to 1920s typewriter mechanics (ALL-CAPS titles, shift slips, literal elisions, and cramped spacing normalized in the scholarly TEI edition; case-folding alone lifts NES to **95.72%**) plus untranscribed bottom-of-sheet verse on `p14` (`85.16%` NES / `91.05%` word F1). With zero open Malagasy OCR/HTR specialist models on Hugging Face, Hydrogen Low is a strong primary transcription reader for 20th-century Malagasy archival papers.
-Hydrogen L37 card (internal ArchiveOCRBench measurement record).
-
-**Dutch Gold Coast colonial manuscripts (and splitting two-page openings before OCR).** On 40 handwritten archival scans from the Nationaal Archief *Kust van Guinea* inventories (`L31`, Elmina/Ghana, 1702–1865: 30 landscape two-page openings + 10 portrait single pages), Gemini 4 Hydrogen Low (first measured reader on `L31`, clearing the final cloud-unscored extension stratum, **0/40** refusals) scored **84.40% strict word F1** (95% CI **81.57%–86.88%**, **33/40 ≥ 80%**, **90.71%** on 19th-century `2.10.01` records) and **75.91% strict NES** (median **83.25%**, **24.65% CER**, total character length **99.26%** of truth). The **+8.49 pp** gap between word F1 and strict NES is driven by **13/40** two-page openings and multi-column registers whose PAGE XML line order differs from left-then-right spread serialization (e.g. `2-10-01_3964_0081`: **95.70% word F1** and an exact `2,316`/`2,316` char count vs. **55.17% NES**); portrait single pages averaged **82.98% NES** / **86.94% word F1** vs. **73.55% NES** / **83.56% word F1** on full spreads. Splitting bound manuscript openings into individual verso and recto images before cloud OCR avoids this ~9–10 pp reading-order penalty.
-Hydrogen L31 card (internal ArchiveOCRBench measurement record).
-
-**Colonial Mexican Classical Nahuatl manuscripts.** On 40 handwritten folio sides from Colonial Mexico (`L16`: 24 pages of the c. 1555–1556 *Padrón de Nobles de Ocotelolco*, BnF Mexicain 265, and 16 pages of the 18th-century copy of the 1621 *Tratado del principado y nobleza de San Juan Teotihuacan*, BnF Mexicain 243), Gemini 4 Hydrogen Low scored **90.60% strict NES** (95% CI **89.11%–92.05%**, **9.48% CER**, **0/40** refusals) and **71.05% strict word F1** under the exact same prompt as GPT-6.2 Sol Low (**87.60% NES** / **70.47% word F1**), leading Sol by **+3.01 pp strict NES** (95% CI **+1.80 to +4.29 pp**, `p < 0.0001`, higher on **31/40** pages) and Mac-local `PaddleOCR-VL 1.6 bf16` (**56.15% NES**) by **+34.45 pp**. Hydrogen reached **93.13% NES** / **83.84% word F1** on the structured 16th-century Ocotelolco census (`bnf-mexicain-265`) and **86.81% NES** / **51.88% word F1** on dense continuous 18th-century Teotihuacan prose (`bnf-mexicain-243`, where agglutinative word-boundary differences account for the NES–WF1 gap).
-Hydrogen L16 card (internal ArchiveOCRBench measurement record).
-
-**Old Church Slavonic early Cyrillic parchment manuscripts.** On 40 uncial parchment folio sides from the late 10th–early 11th-century *Codex Suprasliensis* (`N35`, Ljubljana, NUK Cod. Kop. 2), Gemini 4 Hydrogen Low scored **88.05% strict NES** (95% CI **86.61%–89.37%**, **12.07% CER**, **0/40** refusals) and **62.35% strict word F1** under the exact same prompt as GPT-6.2 Sol Low (**76.24% NES** / **47.63% word F1**), leading Sol by **+11.81 pp strict NES** (95% CI **+9.93 to +13.99 pp**, `p < 0.0001`, higher on all **40/40** pages) and **+14.73 pp word F1** (`p < 0.0001`, higher on **38/40** pages). Folding early Cyrillic glyph variants recovers only **+0.66 pp** (**88.70% NES**), confirming Hydrogen preserves historical early Cyrillic Unicode letters (`ѣ`, `ѧ`, `ѩ`, `ѫ`, `ѭ`, `ꙗ`, `ꙑ`, `ꙁ`, `ѥ`, `і`, `ѵ`, `оу`/`ꙋ`) rather than modernizing, while the 25.70 pp NES–WF1 gap reflects editorial word-boundary placement on *scriptio continua* uncial parchment.
-Hydrogen N35 card (internal ArchiveOCRBench measurement record).
-
-**Printed Sahidic Coptic editions.** On 40 pages of 1919 Sahidic Coptic book print (`N26`, Georgy Sobhy's edition of *The Martyrdom of Saint Helias*, Coptic Scriptorium references), GPT-6.2 Sol Low retained the cloud lead at **83.07% strict NES** / **36.20% word F1** over Gemini 4 Hydrogen Low (**79.89% strict NES**, 95% CI **75.93%–82.40%**, median **81.87%**, **31.31% word F1**, **20.93% CER**, **0/40** refusals; prompt-matched paired **−3.17 pp** NES, `p < 0.0001`, higher on **9/40** pages, though ~3.3× faster at **18.9s** vs. **62.4s** median per page). Nearly half of Hydrogen's gap came from a single homograph block-drift outlier (`p043`, **14.09% NES** / **0.00% word F1**), where Hydrogen emitted **0** Coptic-block (`U+2C80–U+2CFF`) characters and instead mixed uppercase Greek (**240**) and Cyrillic (**203**) lookalikes; across the other 39 pages Hydrogen averaged **81.58% strict NES** (vs. Sol **83.22%**, **−1.64 pp**) and **89.92% diacritic-stripped NES** (**88.02%** across all 40 pages, **+8.13 pp** from supralinear marks, echoing `N50`). Always run a Unicode-block sanity check on Coptic OCR output to catch homograph drift before downstream use.
-Hydrogen N26 card (internal ArchiveOCRBench measurement record).
-
-**19th-century Colombian Spanish handwritten correspondence.** On 40 handwritten manuscript pages from 36 Ospina family private letters (`L12`, 1849–1879, CorColombia scholarly paleographic edition, EAFIT archive), Gemini 4 Hydrogen Low — the first measured reader on `L12` — scored **97.77% strict NES** (95% CI **97.36%–98.16%**, median **97.93%**, range **93.66%–100.00%**, **39/40 ≥ 95%**), **94.42% strict word F1** (95% CI **93.41%–95.39%**, **37/40 ≥ 90%**), and **2.26% CER** (**0/40** refusals, median **14.0s/page**). Accuracy held even on the 38/40 small watermarked facsimiles (`< 1,100 px` long side, **97.74% strict NES** / **94.23% word F1**) and across all five writers (**97.28%–99.29% NES**), with minimal casing (**+0.02 pp**) or accent (**+0.35 pp**) drift.
-Hydrogen L12 card (internal ArchiveOCRBench measurement record).
-
-**Seventeenth-century English administrative letterpress (literal long `ſ`).** On 40 pages from five London imprints (`E1`, 1651–1698, Internet Archive microfilm paired with CC0 EEBO-TCP references), both frontier cloud readers performed near ceiling under the exact same prompt: GPT-6.2 Sol Low retained the lead at **99.85% strict NES** / **99.58% word F1** over Gemini 4 Hydrogen Low (**99.73% strict NES**, 95% CI **99.63%–99.81%**, median **99.84%**, **39/40 ≥ 99%**, **3** exact `100.00%` pages; **99.18% word F1**; **0.27% CER**; **0/40** refusals; prompt-matched paired **−0.12 pp** NES, `p = 0.0004`, higher on **9/40**, tied on **11/40**). Hydrogen preserved literal long `ſ` cleanly (**2,463** vs. **2,469** reference `ſ`, folding `ſ → s` adds only **+0.001 pp**), with the small word-F1 gap (**−0.40 pp**) coming mainly from line-wrap word joins in Potter's *Humble Proposalls*.
-Hydrogen E1 card (internal ArchiveOCRBench measurement record).
-
-**19th-century English handwritten field diary over printed scrap paper.** On 40 pages of David Livingstone's 1870 Bambarre field diary (`L19`, NLS MS. 10703, ink handwriting written across printed book/newspaper pages, Livingstone Online TEI edition), Gemini 4 Hydrogen Low substantially outperformed GPT-6.2 Sol Low under the exact same prompt, taking `best_cloud` at **75.03% strict NES** (95% CI **69.96%–80.20%**, median **76.94%**, **10/40 ≥ 90%**, **19/40 ≥ 80%**) and **79.83% strict word F1** (95% CI **75.82%–83.84%**; **25.38% CER**; **0/40** refusals; **313** `[illegible]` markers vs. **357** for Sol) versus Sol's **65.54% NES** / **71.43% word F1** (prompt-matched paired **+9.49 pp** NES, 95% CI **+6.88 to +12.29 pp**, `p < 0.0001`, higher on **37/40** pages; **+8.40 pp** word F1, higher on **36/40**). Hydrogen's lead widened from **+7.37 pp** on the 34 higher-resolution flipbook pages to **+21.52 pp** (`75.30%` vs. `53.78%`) on the 6 lower-resolution pages.
-Hydrogen L19 card (internal ArchiveOCRBench measurement record).
-
-**Maghrebi Arabic historical manuscripts (`N40` BULAC MS.ARA.609, `N53` BULAC TARIMA).** On 40 folio pages of the 1734 Maghrebi treatise *Šarḥ al-Durra al-bayḍāʾ* (`N40`), Gemini 4 Hydrogen Low took `best_cloud` by **+9.50 pp** strict NES over GPT-6.2 Sol Low under the exact same prompt (**88.47% strict NES**, 95% CI **87.36%–89.50%**, median **89.48%**, **39/40 ≥ 80%**, **20/40 ≥ 90%**, **71.85% word F1**, **11.65% CER**, **0/40** refusals vs. Sol's **78.97%** / **58.20%**). On 20 handwritten folio pages across five BULAC Maghrebi manuscripts (`N53`, `ara410`, `ara427`, `ara436c`, `ara453`, `ara794`), Hydrogen Low established the first cloud baseline at **75.80% strict NES** (95% CI **64.53%–85.27%**, median **86.50%**, **14/20 ≥ 80%**, **5/20 ≥ 90%**; **60.81% word F1**, **25.40% CER**, **20/20** ok), splitting sharply between `ara410`/`ara427`/`ara436c`/`ara453` (**84.73%–90.70%**) and `ara794` (**29.20%**).
-Hydrogen N40 card (internal ArchiveOCRBench measurement record) · Hydrogen N53 card (internal ArchiveOCRBench measurement record).
-
-**South Asian non-Latin book print and legislation (`N20` Tamil–English, `N29` Malayalam, `N30` Odia, `N31` Kannada, `N32` Telugu, `N33` Gurmukhi, `N38` Sinhala), Swedish print (`L27`), Welsh print (`N34`), and Australian handwritten correspondence (`L21`).** Under exact prompt-matched runs against GPT-6.2 Sol Low, Gemini 4 Hydrogen Low took `best_cloud` on **N20** (1840 Tamil–English bilingual vocabulary, 36p: **66.92%** / **78.58% WF1** vs. Sol's **63.90%** / **77.58%**, **+3.02 pp** NES) and **L27** (1923 Swedish *Nordiska essayer*, 40p: **99.90%** / **99.84% WF1**, **25/40** exact `100.00%`, **0.10% CER** vs. Sol's **99.76%** / **99.82%**, **+0.13 pp** NES), alongside six of seven South Asian / Welsh strata (**N38** **98.48%** vs. **98.30%**; **N29** **94.31%** vs. **93.34%**; **N30** **88.36%** vs. **88.31%**; **N31** **97.73%** vs. **96.89%**; **N32** **86.37%** vs. **84.33%**; **N34** **99.76%** vs. **99.73%**; near-tie on **N33** **97.52%** vs. Sol's **97.64%**). On **L21** (1827–1832 Australian English Hassall letterbook, 40p), however, Gemini 4 Hydrogen hit **19/40** false-positive copyright refusals on public-domain 19th-century manuscripts, pulling its full-stratum score down to **48.18% strict NES** (**91.77%** on the 21 answered pages) while GPT-6.2 Sol Low read all **40/40** at **93.62% strict NES** / **95.59% WF1** — a reminder to keep a fallback cloud reader (or local reader) when a provider's safety filter false-triggers on historical correspondence.
-Hydrogen L21 card (internal ArchiveOCRBench measurement record) · Hydrogen L27 card (internal ArchiveOCRBench measurement record) · Hydrogen N20 card (internal ArchiveOCRBench measurement record) · Hydrogen N29 card (internal ArchiveOCRBench measurement record) · Hydrogen N30 card (internal ArchiveOCRBench measurement record) · Hydrogen N31 card (internal ArchiveOCRBench measurement record) · Hydrogen N32 card (internal ArchiveOCRBench measurement record) · Hydrogen N33 card (internal ArchiveOCRBench measurement record) · Hydrogen N34 card (internal ArchiveOCRBench measurement record) · Hydrogen N38 card (internal ArchiveOCRBench measurement record).
-
-### Readers trained on material like yours
-
-Some readers learned from pages much like yours: CHURRO-3B on early modern print and handwriting, for example, or
-Kraken models on German archival hands. They may read your pages well. A high score on pages a reader may have learned
-from proves little, so these readers are kept out of the rankings.
-
-The Setup Wizard lists them under **Trained on similar material: worth trying**, below the language and script choices.
-The list appears only when a reader matches your language, script and years. For material in the Latin alphabet, enter
-approximate years to see all the matches. Each entry says whether the reader has been tested on separate pages, and how
-it scored.
-
-Archive Processor can't run these readers yet. You would download one from its own page and run it yourself. Some
-licences allow only non-commercial or research use, so read the licence first. Then try five of your own pages and check
-them against the originals.
-
-### Choosing between Gemini Helium and Gemini 4 Hydrogen — and when to raise thinking effort
-
-A December 18, 2026 paired study compared **Gemini Helium** against **Gemini 4 Hydrogen** at `Low` effort across **260 pages in 24 extension strata** (12 scripts, plus the **96-page** owner panel = 356 paired pages) and tested **`Low` vs. `Medium` vs. `High`** thinking effort across **6 difficult strata** (`N55` 17th-c. Hebrew cursive, `N54` Jawi calligraphy, `N42` Cherokee syllabary, `N57` Ptolemaic Greek papyrus, `E19` WWI French wills, and `L34` Wiradjuri–English handwritten tables; 210 page-arm runs, with `N55` expanded to 10 pages per arm). Full paired measurement card (internal ArchiveOCRBench measurement record).
-
-**Updated routing guidance (2026-12-21, `W46.p26-gemini-routing-latency-and-effort`):**
-- **No single fixed Gemini default on `agy`** — route by material/script:
-  - Use **`gemini-helium-low`** for modern Latin typescripts and mixed batches, Fraktur print (`L59`, `93.66%` vs. `90.29%`), and paired-measured print-only non-Latin scripts where Helium ties or leads Hydrogen across the full 159-stratum paired inventory (Chinese, Thai, Cyrillic, Greek, Arabic, Devanagari). A paired 2026-12-20 Owner-96 re-check (`helium-owner96-latency-recheck.md` (internal ArchiveOCRBench measurement record)) measured matched latency (`17.11 s/p` vs. Hydrogen `17.17 s/p`, `0.997×`, superseding the anomalous Dec 19 `29.71 s/p` run and cross-date Dec 12 `11.47 s/p` Hydrogen comparison). Follow-up shared-account Antigravity quota checks (`p25-helium-quota-and-drift.md` (internal ArchiveOCRBench measurement record)) did **not** confirm a weekly quota discount for Helium (two nominally clean `4.00×` repeats on the same 10-page `E11` slice differed `5.63×`), so do not route to Helium for quota savings.
-  - Use **`gemini-4-hydrogen-low`** for general Latin print (on the shipped app request over Owner-96 `printed`, Hydrogen led `96.26%` vs. `95.24%`, `+1.02 pp`, *p* = 0.039), Helium-trailing non-Latin print across the 159 paired extension strata (Japanese `E18`/`N7`, Korean `N9`, Burmese `N24`, Persian `N8`), unmeasured print scripts (Lao, Khmer), Hebrew, multi-column tabular/register handwriting, low-resource or unidentified non-Latin scripts, and unmeasured handwritten non-Latin scripts.
-- **Keep `Low` as the default thinking effort.** In Setup, choose Best quality and identify difficult historical Hebrew handwriting in Writing to see a Medium option and confirm it before saving. The comparison behind the offer used ten 17th-century cursive pages through Antigravity (`N55`, Hydrogen Medium `+10.09` NES points, *p* = 0.0545). Setup treats Medium accuracy and limits as unverified. Registers, other scripts and material identified only by date, language or generic handwriting share retain Low. Helium Medium on Jawi calligraphy (`N54`, five pages) remains a directional result.
-- **ArchiveOCRBench main tables:** skip the 895-page public Helium baseline for now; Helium remains out of the main public tables until full-stratum draws, public baseline, and published API pricing exist.
-
-- **Why `Gemini Helium (Low)` stays selective across the full 159 paired strata + Owner-96:** Helium Low tied Hydrogen Low overall on the 96 owner pages (**97.47%** vs. **97.49%** panel; **95.96%** vs. **96.26%** app request, *p* = 0.214), tied on typewritten pages (**97.41%** vs. **97.45%** app request, plus `3` ties and `1` win across `4` extension typescript strata), and led on Fraktur print (`L59`, **+3.37 pp**) while tying or leading on Chinese, Thai, Cyrillic, Greek, Arabic, and Devanagari print. However, Helium trailed Hydrogen on Owner-96 app-request `printed` (**95.24%** vs. **96.26%**, **−1.02 pp**, *p* = 0.039) and on full-stratum Japanese (`E18` **−3.17 pp**, `N7` **−1.05 pp**), Korean (`N9` **−2.28 pp**), Burmese (`N24` **−1.46 pp**), and Persian (`N8` **−1.83 pp**) print, while `p25-helium-quota-and-drift.md` showed shared-account `agy` quota windows do **not** isolate a reliable weekly quota discount and single-stratum `agy` Low reruns drifted substantially on harder scripts (e.g., `E11` page-level range `±3–7.5 pp` NES).
-- **Why `Gemini 4 Hydrogen (Low)` stays on hard/Hebrew/tabular/non-Latin sweeps:** Across the 7 hardest strata, Hydrogen Low beat Helium Low by **+3.61 pp** (*p* = 0.010), led by Hebrew-script manuscripts (**+7.21 pp** across `N55` 17th-c. Ashkenazi cursive and `N51` Geniza Judaeo-Arabic, *p* = 0.038, where Helium over-emitted `[illegible]` markers), handwritten multi-column vocabulary tables (`L34`, **+5.56 pp**, *p* = 0.030, avoiding column-order flips and `[illegible]` bail-outs), and Amharic manuscripts (`N41`, **+2.10 pp**).
-- **Why `High` is disallowed — use `Low`, or `Medium` selectively on hard paleography:** Across the 6-stratum hard panel, moving from `Low` to `High` burned **~48,000 extra thinking tokens per page** (~33–35× total output tokens, 6–13× wall time) yet **lowered** strict character similarity (**−1.18 pp** Hydrogen, **−1.47 pp** Helium) because extra reasoning pushed models into emitting far more `[illegible]` markers (up to **+195.5/page** on `N55` Hydrogen High) or flipping table column order (`L34`, **−9.33 pp**). **`Medium`** captured the genuine paleographic gains at ~5k–8k thinking tokens (~33–45s/page): **`Hydrogen Medium`** jumped **+10.09 pp** NES over Low on `N55` Hebrew (`32.18%` vs. `22.09%`, beating `Hydrogen High` by **+9.08 pp** and all Helium arms by **+14–16 pp**), and **`Helium Medium`** led directionally on `N54` Jawi calligraphy (**69.72% NES / 50.19% word F1**, **+9.13 pp** word F1 over Low; `n = 5` pages, exact sign-flip floor *p* = 0.0625, so treat as directional rather than conclusive). On readable cursive (`E19`) and handwritten tables (`L34`), `Low` stayed best; on ancient Greek papyri (`N57`) and handwritten Cherokee (`N42`), even `High` thinking (>100k tokens/page on `N42`) could not lift output to usable draft quality without human paleographic reading.
-
----
-
-## A 4-step verification workflow for historians
-
-1. **Pilot 5 representative pages first.** Pick one easy page, two typical pages, and two hard pages (faded ink, marginalia, or dense columns). Check the result in Archive Reader before running 500 pages.
-2. **Keep untouched originals on.** Leave **Keep untouched originals** enabled in Processor so your preservation scans are never altered and you can always re-read a collection later as models improve.
-3. **Audit high-stakes tokens, not every word.** When reading for research, verify **proper nouns, dates, monetary figures, and archaic terms** directly against the scan image—those are the exact tokens most affected by Prior-Driven Errors.
-4. **Keep provenance linked.** Copy page links from Archive Reader into Archive Notebook so every quote or data point in your notes stays one click away from the original archival image.
-
-**Apple Vision across the extension strata, December 23, 2026.** Neither free local reader is better everywhere: on 116 paired strata, PaddleOCR-VL-1.6 led on 39, Apple Vision on 33 and 44 were inconclusive because the 95% paired interval included zero. On L37, that interval ran from an 11.83-point Vision disadvantage to a 7.22-point advantage. Establishing equivalence would require a prespecified tolerance and an interval entirely within it. Check the row for your language and period before choosing. Measurement card (internal ArchiveOCRBench measurement record).
-
-On a further 96-page slice, Apple Vision scored 94.15% character similarity on one Tahitian printed draw with a Tier 2 reference. On the matched Spanish procesal manuscripts, Vision scored 23.66% and PaddleOCR-VL-1.6 scored 13.04%. Check Spanish manuscript output closely before using it as a draft. Five-draw measurement card (internal ArchiveOCRBench measurement record).
-
-A later 16-draw slice (271 pages) shows how much one reader varies with the material. Apple Vision scored 95.08% character similarity on Javanese print, 91.51% on an Italian dance treatise and 91.29% on Breton print. On Alcide De Gasperi's letters it scored 70.01% and PaddleOCR-VL-1.6 scored 78.70%, with PaddleOCR ahead on the paired pages. It returned no text for Old Turkic or Ogham inscriptions and scored 4.48% on Yiddish print. Sample a few pages against the images before relying on any draft. Sixteen-draw measurement card (internal ArchiveOCRBench measurement record).
-
-**Specialist and PaddleOCR-VL-1.6 wave, December 25, 2026.** Four Colab T4 packs (254 pages) sharpen script-specific advice on local readers:
-- **Japanese (`Honkoku-OCR`, `mc140`, 98 pages, 0 caps):** Use `yuta1984/honkoku-ocr` on vertical premodern manuscripts — medieval *komonjo* scored **68.39% NES / 81.95% word F1** (`N198`, 1460) and **62.22% NES / 72.70% word F1** (`N196`, 1332–1333), and a 1924 Taishō diary scored **38.63% NES / 56.79% word F1** (`N200`). On 1976–1980 horizontal Japanese (`N175`), its vertical-line ordering drops strict NES to **8.22%** despite **64.40% word F1** (`N178` handwriting: **27.41% NES / 61.69% word F1**); do not use it as a horizontal-layout reader without reordering lines. Honkoku card (internal ArchiveOCRBench measurement record).
-- **Devanagari print (`IndicOCR-0.9B`, `mc159`, 24 pages):** On 1898 Rajasthani (Dhundhari) two-column Devanagari–English dictionary letterpress (`N307`), `altslate/indic-ocr-0.9b` scored **86.98% strict NES / 79.26% word F1** (**89.68%** non-cap NES, 1/12 capped); on 1924 Awadhi print (`N297`, 0 caps) it scored **75.29% NES / 53.40% word F1**. IndicOCR card (internal ArchiveOCRBench measurement record).
-- **Arabic-script non-Arabic (`QARI-OCR v0.3 2B`, `n290-n309-qari-r200-20261225b`, 25 pages):** Do not assume an Arabic specialist transfers to Jawi or Balochi Nastaliq. On 19th-c. Malay Jawi manuscripts (`N290`, Tier 2) it scored **21.12% NES / 11.46% word F1** (1/13 cap), and on modern Balochi Nastaliq print (`N309`) **24.92% NES / 8.89% word F1** (5/12 cap; non-cap **36.14% NES**); `N298` (1847 Jawi) is pilot-held after 0/3 pages hit the 8,192-token cap. QARI card (internal ArchiveOCRBench measurement record).
-- **Mixed scripts (`PaddleOCR-VL-1.6`, `mc160`, 107 pages):** Clean European print performed well — 1915 Hungarian *A Tett* (`N258`, Tier 2) hit **90.61% NES / 85.45% word F1** with 0 caps — and non-capped 1932 Vietnamese (*Phong Hóa*, `N288`) reached **70.34% NES** (**50.40%** overall, 8/20 capped). However, 8,192-token looping caps drove near-zero word F1 on Classical Syriac Estrangela (`N283`: 10/11 cap, **2.97% NES**), 1656 Muscovite skoropis (`N286`: 2/3 cap, **5.62% NES**), Malay Jawi (`N298`: 8/10 cap, **10.82% NES**; `N290`: **23.41% NES**), Yiddish HTR (`N300`: 14/15 cap, **2.79% NES**), and 1936 Georgian (`N302`: 12/12 cap, **5.68% NES**). PaddleOCR-VL-1.6 card (internal ArchiveOCRBench measurement record).
-
-**Paired Vision vs. PaddleOCR-VL-1.6 and December 26, 2026 local/open-weight wave.** Apple Vision has now been run on every frozen extension stratum (`b27–b29` closed the final three: 1755 Russian *Rossiiskaia grammatika* `N459` **79.12% NES / 37.68% word F1**, 1888 Greek newspaper *Estia* No. 658 `N457` **10.49% / 0.83%**, and 11th-c. Byzantine Greek scholia `N460` **6.50% / 0.00%**). Across **116 newly paired Vision vs. cached PaddleOCR-VL-1.6 strata** (`2,378` frozen pages, 95% paired bootstrap CI, 10,000 resamples, seed 52), **PaddleOCR-VL-1.6** led on **45** strata in character similarity (NES) and **40** in word F1, **Apple Vision** led on **30** (NES) and **24** (word F1), and **41** (NES) / **52** (word F1) were inconclusive. Paired report (internal ArchiveOCRBench measurement record) · b27 (internal ArchiveOCRBench measurement record) · b28 (internal ArchiveOCRBench measurement record) · b29 (internal ArchiveOCRBench measurement record).
-- **Where PaddleOCR-VL-1.6 pulled far ahead (NES):** Vertical CJK and Telugu print, structured forms, and historical Yup'ik — 1920 Japanese `L103` (36p: **89.21%** vs. **0.61%**), Nanjing gazette Chinese `E12` (32p: **77.16%** vs. **2.22%**), Telugu print `N32` (40p: **64.91%** vs. **7.26%**), Peru outpatient forms `N330` (12p: **88.58%** vs. **42.39%**), and Central Alaskan Yup'ik `N310` (12p: **76.22%** vs. **38.99%**).
-- **Where Apple Vision pulled far ahead (NES):** Mostly where PaddleOCR hit looping caps or struggled on non-standard print — Malay Jawi `N139` (12p: **63.11%** vs. **29.34%**), 1902 Marathi tables `N391` (12p: **69.38%** vs. **37.57%**), 1472–1500 Spanish Gothic incunabula `N400` (12p: **79.53%** vs. **55.88%**), Arabic MS `N153` (26p: **66.09%** vs. **42.86%**), 1923 Thai `N23` (37p: **73.01%** vs. **50.03%**), and 1910 Marathi *Arthashastra* `N89` (40p: **93.14%** vs. **71.50%**).
-- **IndicOCR-0.9B on non-Devanagari tables (Tier 2, 47 pages):** On 1983 Tamil tables (`N443`, 0 caps), `altslate/indic-ocr-0.9b` scored **72.27% NES / 80.98% word F1**; on 1997 Telugu tables (`N445`, 1/12 cap), **72.71% / 59.92%**. On 1974 Assamese (`N447`, 7/12 cap) and Gujarati (`N449`, 5/11 cap) tables, looping caps pulled overall NES down to **36.06%** and **39.87%** (non-cap NES **72.33%** and **67.73%**). N443 (internal ArchiveOCRBench measurement record) · N445 (internal ArchiveOCRBench measurement record) · N447/N449 (internal ArchiveOCRBench measurement record).
-- **PaddleOCR-VL-1.6 autoqueue wave (`mc183–mc187`, 40 strata):** Clean Latin/European print and typescripts scored strongly with 0 caps — 1888 Yao `N293` (**97.97% NES / 94.18% word F1**), 1806 French `N387` (**97.62% / 95.51%**), 1907 Jamaican Patois `L195` (**97.48% / 97.68%**), and 1946 French typescripts `N390` (**93.71% / 86.14%**) — while 8,192-token caps collapsed harder strata (`N370`: 10/13 cap, **6.62% NES**; `N383`: 9/12 cap, **10.87%**; `N359`: 7/12 cap, **8.76%**; `N380`: 6/12 cap, **33.72%**). mc183 (internal ArchiveOCRBench measurement record) · mc184 (internal ArchiveOCRBench measurement record) · mc185 (internal ArchiveOCRBench measurement record) · mc186 (internal ArchiveOCRBench measurement record) · mc187 (internal ArchiveOCRBench measurement record).
-
+1. **Pilot five pages.** Choose one easy page, two typical pages and two hard
+   pages. Review them side by side with their scans in Archive Reader.
+2. **Preserve your originals.** Leave **Keep untouched originals** enabled
+   in Archive Processor so you can revisit or re-read the scans later.
+3. **Verify details that matter to your research.** Check names, dates,
+   quotations and figures against the scan. Include words you expect to
+   find when you test search.
+4. **Keep the page link.** Copy it from Archive Reader into Archive Notebook
+   so you can return to the original image when you use a quotation or figure.

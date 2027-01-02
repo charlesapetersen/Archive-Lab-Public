@@ -192,14 +192,14 @@ th[aria-sort=descending] button::after { content: " ↓"; }
 .we-matrix td { vertical-align: top; min-width: 148px; }
 .we-cell { display: flex; flex-wrap: wrap; gap: 5px; }
 .we-badge { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--dark-tan); padding: 3px 7px; font: 600 .74rem/1.2 var(--mono); background: var(--surface); color: var(--ink); cursor: pointer; text-align: left; }
-.we-badge.local_ready { background: rgba(34,159,226,.16); border-color: var(--blue); }
+.we-badge.local_ready { background: rgba(34,159,226,.16); border-color: var(--dark-blue); }
 .we-badge.cloud_leads { background: rgba(206,79,37,.13); border-color: var(--orange); }
 .we-badge.awaiting_local { background: rgba(154,85,18,.14); border-color: #9a5512; }
 .we-badge.both_struggle { background: rgba(180,35,24,.18); border-color: #b42318; }
 .we-badge.gap { background: transparent; border-style: dashed; color: var(--dim); }
 .we-badge[aria-pressed="true"] { outline: 2px solid var(--orange); outline-offset: 1px; }
 .we-tag { display: inline-block; padding: 2px 7px; font: 700 .7rem/1.2 var(--sans); text-transform: uppercase; letter-spacing: .04em; border: 1px solid var(--dark-tan); white-space: nowrap; }
-.we-tag.local_ready { background: rgba(34,159,226,.16); border-color: var(--blue); }
+.we-tag.local_ready { background: rgba(34,159,226,.16); border-color: var(--dark-blue); }
 .we-tag.cloud_leads { background: rgba(206,79,37,.13); border-color: var(--orange); }
 .we-tag.awaiting_local { background: rgba(154,85,18,.14); border-color: #9a5512; }
 .we-tag.both_struggle { background: rgba(180,35,24,.18); border-color: #b42318; }
@@ -353,6 +353,7 @@ footer a:hover, footer a:focus-visible, .methods-item > summary:hover { color: v
       <a href="#external-medieval">G. ICDAR retest</a>
       <a href="#external-kitab">H. KITAB-Bench retest</a>
       <a href="#external-finebooks">I. FineBooks retest</a>
+      <a href="#paddleocr-vl18-screen">PaddleOCR-VL 1.8 on a Mac</a>
     </nav>
   </section>
   <noscript><p class="note">Enable JavaScript to use the charts and tables.</p></noscript>
@@ -377,8 +378,8 @@ footer a:hover, footer a:focus-visible, .methods-item > summary:hover { color: v
       </article>
       <article class="card" id="emem-indic-offline">
         <h3>emem Indic OCR on a Mac</h3>
-        <p>On 40 Kannada print pages and 40 Gurmukhi-script print pages, the Colab run reached 90.14% and 89.36% text similarity. The parent reader scored 83.80% and 86.79% on the same pages. The Kannada gain was +6.34 points (95% interval +2.38 to +12.28). The Gurmukhi difference was uncertain (−1.31 to +8.10). Exact training overlap is unknown.</p>
-        <p>Processor’s offline worker read two pages from each group at 80.29% to 93.75% similarity, in 7.45 to 10.92 seconds per page on an 18 GiB M3 Pro. Peak worker footprint was 3.35 GB. This small sample checks the local runtime. On the 36-page mixed Tamil–English Colab test, similarity fell to 33.09%, with five capped replies.</p>
+        <p>On 40 Kannada print pages and 40 Gurmukhi-script print pages, the GPU benchmark reached 90.14% and 89.36% text similarity. The parent reader scored 83.80% and 86.79% on the same pages. The Kannada gain was +6.34 points (95% interval +2.38 to +12.28). The Gurmukhi difference was uncertain (−1.31 to +8.10). Exact training overlap is unknown.</p>
+        <p>Archive Processor read two pages from each group at 80.29% to 93.75% similarity, in 7.45 to 10.92 seconds per page on a Mac with an M3 Pro chip and 18 GB of memory. Peak memory use was 3.35 GB. This small sample checks the local runtime. On the 36-page mixed Tamil–English GPU test, similarity fell to 33.09%, with five capped replies.</p>
         <p class="note">The optional download uses 1.930 GB for the pinned files. Review the reading before using it. <a href="https://huggingface.co/ememdev/emem-indic-ocr-v1/tree/9d5592ce6e4abfd0537504f4caa942824fe08e3f">Model and Apache 2.0 terms</a></p>
       </article>
       <article class="card" id="in-domain">
@@ -817,13 +818,22 @@ const candidateResult = row => {
   const result = {"transfer-verified": "Held up: ", "did-not-hold-up": "Missed a benchmark mark: "};
   return (result[row.transfer] || "") + evidence + note;
 };
+function publicHttpUrl(value) {
+  if (typeof value !== "string" || !/^https?:\/\/[^/?#]/i.test(value) || /[\s\\\u0000-\u001f\u007f]/.test(value)) return null;
+  try { return new URL(value).hostname ? value : null; } catch { return null; }
+}
+function publicLink(label, value) {
+  const url = publicHttpUrl(value);
+  if (!url) return document.createTextNode(label);
+  const link = node("a", label);
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noreferrer noopener";
+  return link;
+}
 showTable("in-domain-table", [
   ["Material", row => row.material],
-  ["Reader", row => {
-    const link = node("a", row.reader);
-    link.href = row.url; link.target = "_blank"; link.rel = "noreferrer noopener";
-    return link;
-  }],
+  ["Reader", row => publicLink(row.reader, row.url)],
   ["Test evidence", candidateResult],
   ["Licence", row => row.licence + (row.terms === "non-commercial" ? " (non-commercial use only)" : "")],
 ], [...corpus.in_domain_candidates].sort((a, b) => candidateOrder.indexOf(a.transfer) - candidateOrder.indexOf(b.transfer)), {className: "limit", label: "Readers trained on similar material"});

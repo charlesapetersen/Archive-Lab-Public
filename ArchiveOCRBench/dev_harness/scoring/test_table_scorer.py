@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mandatory numerical fixtures and unit tests for ArchiveOCR-Index v1.0 table scorer.
 
-Verifies Section 4.2 of the ArchiveOCR-Index v1.0 specification:
+Verifies the standalone ArchiveOCR-Dev v1.0 table scorer numerical fixtures:
   Fixture 1: Correct grid, all populated cells empty -> exact 0.000
   Fixture 2: One of 20 fully populated rows omitted mid-table -> exact 38/39 = 0.974...
   Fixture 3: Two adjacent columns of 8 swapped (distinct values) -> exact 0.875
@@ -237,6 +237,33 @@ class TableScorerFixturesTests(unittest.TestCase):
         self.assertAlmostEqual(res_multi_drop["f1_cell"], 2 * 4 / 12, places=12)
         self.assertEqual(res_multi_drop["table_pairs"], [(0, 0)])
 
+    def test_row_label_th_keeps_data_rows(self):
+        reference = """<table><tr><td>City</td><td>Count</td></tr>
+          <tr><td>London</td><td>23</td></tr><tr><td>Paris</td><td>42</td></tr></table>"""
+        prediction = """<table><tr><th>City</th><th>Count</th></tr>
+          <tr><th>London</th><td>23</td></tr><tr><th>Paris</th><td>42</td></tr></table>"""
+        scores = TS.score_html_against_json(TS.parse_html_tables(reference)[0].to_json_dict(), prediction)
+        self.assertEqual(scores["f1_cell"], 1.0)
+        self.assertEqual(scores["triple_f1"], 1.0)
+
+    def test_multirow_header_survives_cell_json_roundtrip(self):
+        html = """<table><thead><tr><th rowspan="2">City</th><th colspan="2">Count</th></tr>
+          <tr><th></th><th></th></tr>
+          <tr><th>Year</th><th colspan="2">Month</th></tr></thead>
+          <tbody><tr><th>London</th><td>23</td><td>42</td></tr></tbody></table>"""
+        table = TS.parse_html_tables(html)[0]
+        cell_json = table.to_json_dict()
+        self.assertEqual(TS.CanonicalTable.from_json(cell_json), table)
+        self.assertEqual(TS.extract_triples(table), {
+            ("London", "Count / Month", "23"): 1,
+            ("London", "Count / Month", "42"): 1,
+        })
+        self.assertEqual(TS.score_html_against_json(cell_json, html)["triple_f1"], 1.0)
+
+    def test_html_span_boundary(self):
+        self.assertEqual(TS._parse_span(str(TS.MAX_HTML_CELL_SPAN)), TS.MAX_HTML_CELL_SPAN)
+        self.assertEqual(TS._parse_span(str(TS.MAX_HTML_CELL_SPAN + 1)), TS.MAX_HTML_CELL_SPAN)
+
     def test_unicode_nfc_and_combining_marks(self):
         ref = _make_grid_table([["caf\u00e9", "na\u00efve"]])
         # Decomposed NFD matches precomposed NFC exactly.
@@ -252,6 +279,180 @@ class TableScorerFixturesTests(unittest.TestCase):
         self.assertEqual(t.n_rows, 2)
         self.assertEqual(t.n_cols, 2)
         self.assertEqual([c.text for c in t.cells], ["A", "B", "1", "2"])
+
+    def test_sparse_roundtrip_with_explicit_blank_rowspan_and_empty_row(self):
+        table = TS.CanonicalTable.from_cells([
+            TS.Cell(row=0, col=1, rowspan=2, text="A"),
+            TS.Cell(row=1, col=2, colspan=2, text="B"),
+            TS.Cell(row=3, col=0),
+            TS.Cell(row=3, col=3, text="C"),
+        ])
+        self.assertEqual(TS.parse_html_tables(table.to_html(), trusted=True), [table])
+
+    def test_conflicting_source_anchors_roundtrip_with_cell_multiplicity(self):
+        table = TS.CanonicalTable.from_cells([
+            TS.Cell(row=0, col=0, rowspan=2, text="Header"),
+            TS.Cell(row=1, col=0, text="12"),
+            TS.Cell(row=1, col=0, text="12"),
+            TS.Cell(row=1, col=0, text="13"),
+            TS.Cell(row=1, col=2, text="Last"),
+        ])
+        self.assertEqual(TS.parse_html_tables(table.to_html(), trusted=True), [table])
+        identity = TS.score_html_against_json(table.to_json_dict(), table.to_html(), trusted=True)
+        self.assertEqual(identity["f1_cell"], 1.0)
+        self.assertEqual(identity["grits_topology"], 1.0)
+        self.assertEqual(identity["teds"], 1.0)
+        self.assertEqual(identity["exact_numeric_cell_accuracy"], 1.0)
+
+        fewer = TS.CanonicalTable.from_cells(table.cells[:2] + table.cells[3:])
+        missing = TS.score_table(table, fewer)
+        self.assertEqual(missing["matched_nes_sum"], 4)
+        self.assertAlmostEqual(missing["exact_numeric_cell_accuracy"], 2 / 3)
+
+    def test_s624_sparse_to_html_unclosed_caption_and_blank_multi_table(self):
+        # 1. Sparse table round-trip preserves column alignment
+        ct = TS.CanonicalTable.from_cells([
+            TS.Cell(row=0, col=0, text="A"),
+            TS.Cell(row=0, col=1, text="B"),
+            TS.Cell(row=1, col=1, text="C"),
+        ])
+        rendered = ct.to_html()
+        reparsed = TS.parse_html_tables(rendered, trusted=True)
+        self.assertEqual(len(reparsed), 1)
+        c_cell = next(c for c in reparsed[0].cells if c.text == "C")
+        self.assertEqual((c_cell.row, c_cell.col), (1, 1))
+        res = TS.score_html_against_json(ct.to_json_dict(), rendered, trusted=True)
+        self.assertEqual(res["f1_cell"], 1.0)
+        self.assertEqual(res["triple_f1"], 1.0)
+        self.assertEqual(res["grits_topology"], 1.0)
+        self.assertEqual(res["teds"], 1.0)
+
+        # 2. Unclosed <caption> in Table 1 must not drop Table 2
+        html_cap = "<table><caption>Unclosed<tr><td>A</td></tr></table><table><tr><td>B</td><td>1</td></tr></table>"
+        parsed = TS.parse_html_tables(html_cap)
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual([c.text for c in parsed[0].cells], ["B", "1"])
+
+        # 3. Identical all-blank multi-table pages pair cleanly via topology tie-breaker
+        blank = TS.CanonicalTable.from_cells([
+            TS.Cell(row=0, col=0, text="", is_blank=True),
+            TS.Cell(row=0, col=1, text="", is_blank=True),
+        ])
+        res_b = TS.score_tables([blank, blank], [blank, blank])
+        self.assertEqual(res_b["f1_cell"], 1.0)
+        self.assertEqual(res_b["grits_topology"], 1.0)
+        self.assertEqual(res_b["teds"], 1.0)
+
+    def test_alm_u061c_stripped_in_normalize_cell_text(self):
+        self.assertEqual(TS.normalize_cell_text("\u061cكتاب\u061c 12\u061c"), "كتاب 12")
+        ref = _make_grid_table([["بند", "قيمة"], ["كتاب", "12"]])
+        pred_html = "<table><tr><td>بند</td><td>قيمة</td></tr><tr><td>\u061cكتاب</td><td>12\u061c</td></tr></table>"
+        res = TS.score_html_against_json(ref.to_json_dict(), pred_html)
+        self.assertEqual(res["f1_cell"], 1.0)
+        self.assertEqual(res["exact_numeric_cell_accuracy"], 1.0)
+
+    def test_exact_numeric_counts_preserved_without_rounding(self):
+        t1_ref = _make_grid_table([["Item", "Val"], ["A", "10"], ["B", "20"]])
+        t1_pred = _make_grid_table([["Item", "Val"], ["A", "10"], ["B", "21"]])
+        t2_ref = _make_grid_table([["Item", "Val"], ["C", "30"]])
+        t2_pred = _make_grid_table([["Item", "Val"], ["C", "30"]])
+        s1 = TS.score_table(t1_ref, t1_pred)
+        self.assertEqual(s1["n_ref_numeric"], 2)
+        self.assertEqual(s1["n_ref_numeric_exact"], 1)
+        sm = TS.score_tables([t1_ref, t2_ref], [t1_pred, t2_pred])
+        self.assertEqual(sm["n_ref_numeric"], 3)
+        self.assertEqual(sm["n_ref_numeric_exact"], 2)
+        self.assertAlmostEqual(sm["exact_numeric_cell_accuracy"], 2 / 3, places=12)
+
+    def test_legacy_ref_without_is_header_matches_html_th_multirow_triples(self):
+        ref_html = """
+        <table>
+          <tr><td rowspan="2">Region</td><td colspan="2">Exports</td></tr>
+          <tr><td>Silk</td><td>Tea</td></tr>
+          <tr><td>Canton</td><td>14</td><td>9</td></tr>
+        </table>
+        """
+        pred_html = """
+        <table>
+          <tr><th rowspan="2">Region</th><th colspan="2">Exports</th></tr>
+          <tr><th>Silk</th><th>Tea</th></tr>
+          <tr><td>Canton</td><td>14</td><td>9</td></tr>
+        </table>
+        """
+        ref_json = TS.parse_html_tables(ref_html)[0].to_json_dict()
+        self.assertFalse(any(c.get("is_header") for c in ref_json["cells"]))
+        res = TS.score_html_against_json(ref_json, pred_html)
+        self.assertEqual(res["f1_cell"], 1.0)
+        self.assertEqual(res["triple_f1"], 1.0)
+        # Multi-table path also aligns legacy refs lacking is_header.
+        res_multi = TS.score_html_against_json([ref_json, ref_json], pred_html + pred_html)
+        self.assertEqual(res_multi["triple_f1"], 1.0)
+
+    def test_astra_r2_scorer_fixes(self):
+        # 1. Normalization idempotence: strip bidi before NFC.
+        s = "A\u061c\u0301"
+        n1 = TS.normalize_cell_text(s)
+        self.assertEqual(n1, "\u00c1")
+        self.assertEqual(TS.normalize_cell_text(n1), n1)
+
+        # 2. Arabic decimal/thousands separators recognized as numeric.
+        self.assertTrue(TS.is_numeric_cell("١٢٣٫٤"))
+        self.assertTrue(TS.is_numeric_cell("١٬٢٣٤"))
+
+        # 3. String "false" for is_header is NOT treated as True.
+        t_bool = TS.CanonicalTable.from_json({
+            "cells": [{"row": 0, "col": 0, "text": "x", "is_header": "false"}]
+        })
+        self.assertFalse(t_bool.cells[0].is_header)
+
+        # 4. Symmetric 2D alignment beats asymmetric 1-way counterexample.
+        r_sym = TS.CanonicalTable.from_json({"cells": [
+            {"row": 0, "col": 0, "text": "1"}, {"row": 0, "col": 1, "text": "1"},
+            {"row": 1, "col": 0, "text": "2"}, {"row": 1, "col": 1, "text": "1"},
+        ]})
+        p_sym = TS.CanonicalTable.from_json({"cells": [
+            {"row": 0, "col": 0, "text": "2"}, {"row": 0, "col": 1, "text": "1"},
+            {"row": 1, "col": 0, "text": "1"}, {"row": 1, "col": 1, "text": "3"},
+        ]})
+        fwd = TS.score_table(r_sym, p_sym)
+        rev = TS.score_table(p_sym, r_sym)
+        self.assertAlmostEqual(fwd["f1_cell"], rev["f1_cell"], places=12)
+        self.assertGreaterEqual(fwd["f1_cell"], 0.5)
+
+        # 5. Numeric precision/F1 catch fabricated extra numeric tables.
+        t_num = TS.parse_html_tables("<table><tr><th>Item</th><th>Qty</th></tr><tr><td>A</td><td>10</td></tr></table>")[0]
+        t_fake = TS.parse_html_tables("<table><tr><th>X</th><th>Y</th></tr><tr><td>B</td><td>99</td></tr></table>")[0]
+        sm_extra = TS.score_tables([t_num], [t_num, t_fake])
+        self.assertEqual(sm_extra["exact_numeric_cell_accuracy"], 1.0)
+        self.assertAlmostEqual(sm_extra["numeric_precision"], 0.5, places=12)
+        self.assertAlmostEqual(sm_extra["numeric_f1"], 2 / 3, places=12)
+
+        # 6. Cross-table swap cannot earn triple_f1 credit.
+        t_a = TS.parse_html_tables("<table><tr><th>H</th><th>V</th></tr><tr><td>alpha</td><td>1</td></tr></table>")[0]
+        t_b = TS.parse_html_tables("<table><tr><th>H</th><th>V</th></tr><tr><td>beta</td><td>2</td></tr></table>")[0]
+        swapped = TS.score_tables([t_a, t_b], [t_b, t_a])
+        self.assertLess(swapped["triple_f1"], 1.0)
+
+        # 7. Mixed legacy (is_header-less) + annotated table apply header_end_override per pair.
+        t_leg_ref = TS.CanonicalTable.from_json({"cells": [
+            {"row": 0, "col": 0, "text": "K"}, {"row": 0, "col": 1, "text": "Val"},
+            {"row": 1, "col": 0, "text": "R"}, {"row": 1, "col": 1, "text": "5"},
+        ]})
+        t_leg_pred = TS.parse_html_tables("<table><tr><th>K</th><th>Val</th></tr><tr><td>R</td><td>5</td></tr></table>")[0]
+        t_ann = TS.parse_html_tables("<table><tr><th>X</th><th>Y</th></tr><tr><td>Z</td><td>7</td></tr></table>")[0]
+        mixed = TS.score_tables([t_leg_ref, t_ann], [t_leg_pred, t_ann])
+        self.assertEqual(mixed["triple_f1"], 1.0)
+
+    def test_untrusted_html_ignores_internal_data_archiveocr_attrs(self):
+        # Untrusted model HTML must NOT be able to stack multiple guesses onto anchor (0, 0).
+        exploit = '<table><tr><td>wrong</td><td data-archiveocr-col="0">right</td></tr></table>'
+        parsed = TS.parse_html_tables(exploit)
+        anchors = [(c.row, c.col) for c in parsed[0].cells]
+        self.assertEqual(anchors, [(0, 0), (0, 1)])
+        # Gap attr is also ignored on untrusted predictions.
+        gap_exploit = '<table><tr><td data-archiveocr-gap="1"></td><td>x</td></tr></table>'
+        g_parsed = TS.parse_html_tables(gap_exploit)
+        self.assertEqual([(c.row, c.col) for c in g_parsed[0].cells], [(0, 0), (0, 1)])
 
 
 if __name__ == "__main__":

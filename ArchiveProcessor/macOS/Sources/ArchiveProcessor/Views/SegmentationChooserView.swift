@@ -1,0 +1,174 @@
+import SwiftUI
+
+/// The Settings › Processing menu for choosing who proposes the document boundaries.
+struct SegmentationChooserView: View {
+    @AppStorage(DefaultsKeys.segmentationApproach) private var approachRaw =
+        SegmentationApproach.defaultApproach.rawValue
+    @AppStorage(DefaultsKeys.segmentationClaudeRoute) private var claudeRouteRaw = ClaudeRoute.apiKey.rawValue
+
+    /// The pages the figures are scaled to.
+    let pageCount: Int
+    /// Read by the parent outside the view body (the Keychain is never read while rendering); refreshed here after
+    /// the key wizard closes.
+    @Binding var routes: SegmentationRoutes
+    var options: SegmentationOptions? = SegmentationOptionsStore.shared
+
+    @ObservedObject private var claudeUsage = ClaudeCLIUsage.shared
+    @AppStorage(DefaultsKeys.localAgentTool) private var localAgentTool: LocalAgentTool = .claude
+    @AppStorage(DefaultsKeys.localAgentBinaryPath) private var localAgentBinaryPath = ""
+
+    private var claudeBilling: ClaudeCLIBilling {
+        claudeUsage.billing(for: ClaudeCLIBilling.binaryPath(tool: localAgentTool, override: localAgentBinaryPath))
+    }
+
+    @State private var wizardSpecs: [ProviderKeySpec] = []
+
+    private var approach: SegmentationApproach {
+        SegmentationApproach(rawValue: approachRaw) ?? .defaultApproach
+    }
+
+    private var rows: [SegmentationRow] {
+        guard let options else { return [] }
+        return SegmentationRow.all(options: options, pageCount: pageCount, routes: routes.withClaudeBilling(claudeBilling))
+    }
+
+    var body: some View {
+        let rows = rows
+        VStack(alignment: .leading, spacing: 6) {
+            Picker(selection: $approachRaw) {
+                // Every approach is selectable, so its figures, cost and reason (and the key wizard) can be
+                // read before it can run; the card greys out one that cannot. Running it is gated where the
+                // run starts (W36.seg-opt-review). The ones that cannot run sit apart under their own heading,
+                // so they no longer look like the ones that can (W40.fix-processor-start-why).
+                ForEach(rows.filter(\.canRun), id: \.approach) { row in
+                    Text(row.label).tag(row.approach.rawValue)
+                }
+                let unavailable = rows.filter { !$0.canRun }
+                if !unavailable.isEmpty {
+                    Section("Not ready yet. Choose one to see what it needs") {
+                        ForEach(unavailable, id: \.approach) { row in
+                            Text("\(row.label) (unavailable)").tag(row.approach.rawValue)
+                        }
+                    }
+                }
+                if rows.isEmpty { Text("Full manual").tag(SegmentationApproach.manual.rawValue) }
+            } label: {
+                HStack {
+                    Text("Document grouping")
+                    HelpButton(text: "Group pages by hand or review the model’s suggested document breaks.", handbook: .documentBreaks)
+                }
+            }
+            .accessibilityIdentifier("ap.segmentation.picker")
+
+            // With both an Anthropic key and `claude`, the user chooses how Claude's windows are paid for.
+            if routes.offersClaudeRouteChoice, SegmentationRow.planNotionalUSD(approach, options: options, pageCount: 1) != nil {
+                Picker("Pay for Claude", selection: $claudeRouteRaw) {
+                    Text("By API key").tag(ClaudeRoute.apiKey.rawValue)
+                    Text(claudeBilling == .subscription ? "By your Claude plan" : "Through Claude Code")
+                        .tag(ClaudeRoute.plan.rawValue)
+                }
+                .pickerStyle(.segmented)
+                .controlSize(.small)
+                .accessibilityIdentifier("ap.segmentation.claudeRoute")
+                .onChange(of: claudeRouteRaw) { _, raw in
+                    routes.claudeRoute = ClaudeRoute(rawValue: raw) ?? .apiKey
+                }
+            }
+
+            if SegmentationRow.providers(approach, options: options).contains(.local) {
+                LocalPartnerControls(routes: $routes, options: options)
+                Text("The local server and model are set in Settings › Advanced; the app's defaults are the measured ones.")
+                    .font(.caption2).foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if let row = rows.first(where: { $0.approach == approach }) {
+                if let reason = row.unavailableReason {
+                    // The words in primary, the warning colour on the icon only: orange caption text
+                    // measured 2.16:1 on the light window (W40.vm-macos27-processor).
+                    Label {
+                        Text(reason)
+                    } icon: {
+                        Image(systemName: "exclamationmark.circle").foregroundStyle(.orange)
+                    }
+                        .font(.caption).foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("ap.segmentation.unavailable")
+                    if !row.missingKeys.isEmpty {
+                        Button("Add API key…") { wizardSpecs = row.missingKeys.compactMap(Self.keySpec) }
+                            .controlSize(.small)
+                    }
+                }
+                // Why the text alone is the pick with a Gemini key, and what the images buy (W46.seg-text-tier-default).
+                if row.canRun, let options, let note = SegmentationRow.geminiTierNote(approach, options: options) {
+                    Text(note)
+                        .font(.caption).foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("ap.segmentation.tierNote")
+                }
+            } else {
+                Text("The document grouping figures are missing from this build; only Full manual is offered.")
+                    .font(.caption2).foregroundStyle(.primary)
+            }
+        }
+        .sheet(isPresented: Binding(get: { !wizardSpecs.isEmpty }, set: { if !$0 { wizardSpecs = [] } })) {
+            ProviderKeyWizard(specs: wizardSpecs) {
+                wizardSpecs = []
+                routes = SegmentationRoutes.currentPreselecting()
+            }
+        }
+    }
+
+    static func keySpec(_ p: WindowProvider) -> ProviderKeySpec? {
+        switch p {
+        case .anthropic: return .anthropic
+        case .gemini: return .gemini
+        case .openai: return .openai
+        case .openrouter: return .openrouter
+        case .local: return nil
+        }
+    }
+}
+
+/// The online model the 2B on this Mac is checked against (W46.seg-review-rule; owner's call 7 (b), 2026-11-06): an
+/// option, never a default. With one, the user checks only the boundaries where the two disagree; with none, the 2B
+/// flags by its own level, which asks about most of them. Only partners the user can run are listed.
+struct LocalPartnerControls: View {
+    @AppStorage(DefaultsKeys.localSegmenterPartner) private var partnerRaw = ""
+    @Binding var routes: SegmentationRoutes
+    let options: SegmentationOptions?
+
+    var body: some View {
+        let runnable = SegmentationOptions.partnerApproaches.filter { p in
+            let providers = SegmentationRow.providers(p, options: options)
+            return !providers.isEmpty && providers.allSatisfy(routes.canRun)
+        }
+        // An unknown or unmeasured saved value reads as none (`storedLocalPartner`), and the menu says so.
+        let saved = SegmentationApproach(rawValue: partnerRaw)
+            .flatMap { SegmentationOptions.partnerApproaches.contains($0) ? $0 : nil }
+        let selection = Binding(get: { saved?.rawValue ?? "" }, set: { partnerRaw = $0 })
+        if !runnable.isEmpty || saved != nil {
+            Picker(selection: selection) {
+                Text("No second model").tag("")
+                ForEach(runnable, id: \.self) { p in
+                    Text(options?.approach(p)?.label ?? p.rawValue).tag(p.rawValue)
+                }
+                // A saved partner whose key has gone stays shown, so the run's stop is not a surprise.
+                if let saved, !runnable.contains(saved) {
+                    Text("\(options?.approach(saved)?.label ?? saved.rawValue) (unavailable)").tag(saved.rawValue)
+                }
+            } label: {
+                HStack {
+                    Text("Check it against")
+                    HelpButton(text: "An online model adds a paid check. Review breaks where the models disagree, then skim the rest.")
+                }
+            }
+            .controlSize(.small)
+            .accessibilityIdentifier("ap.segmentation.local.partner")
+            .onChange(of: partnerRaw) { _, raw in
+                routes.localPartner = SegmentationApproach(rawValue: raw)
+                    .flatMap { SegmentationOptions.partnerApproaches.contains($0) ? $0 : nil }
+            }
+        }
+    }
+}

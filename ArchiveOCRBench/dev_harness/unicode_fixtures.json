@@ -1,37 +1,37 @@
 {
   "schema_version": 1,
-  "plan_authority": "ArchiveOCR-Index v1.0 specification (Section 5.3)",
+  "plan_authority": "ArchiveOCR-Dev v1.0 standalone specification (README.md)",
   "description": "Portable Unicode conformance fixtures verifying ArchiveOCR-Index v1.0 normalization, grapheme-cluster NES, historical ligature/long-s handling, bidi stripping, quote/dash folding, CJK tokenization, line-wrap hyphens, and refusal/illegible edge cases.",
   "cases": [
     {
       "id": "nfc_vs_nfd_latin",
       "kind": "nes_exact",
-      "truth": "café naïve résumé",
-      "hyp": "café naïve résumé",
+      "truth": "caf\u00e9 na\u00efve r\u00e9sum\u00e9",
+      "hyp": "cafe\u0301 nai\u0308ve re\u0301sume\u0301",
       "expected_nes": 1.0,
       "notes": "Decomposed NFD must normalize to identical NFC string."
     },
     {
       "id": "nfc_vs_nfd_vietnamese_stacked",
       "kind": "nes_exact",
-      "truth": "tiếng Việt",
-      "hyp": "tiếng Việt",
+      "truth": "ti\u1ebfng Vi\u1ec7t",
+      "hyp": "tie\u0302\u0301ng Vie\u0323\u0302t",
       "expected_nes": 1.0,
       "notes": "Stacked combining diacritics must normalize identically."
     },
     {
       "id": "nfc_vs_nfd_greek_polytonic",
       "kind": "nes_exact",
-      "truth": "ἄνθρωπος",
-      "hyp": "ἄνθρωπος",
+      "truth": "\u1f04\u03bd\u03b8\u03c1\u03c9\u03c0\u03bf\u03c2",
+      "hyp": "\u03b1\u0313\u0301\u03bd\u03b8\u03c1\u03c9\u03c0\u03bf\u03c2",
       "expected_nes": 1.0,
       "notes": "Polytonic Greek breathing + accent marks normalize cleanly under NFC."
     },
     {
       "id": "grapheme_vs_codepoint_combining",
       "kind": "grapheme_vs_codepoint",
-      "truth": "ā́b",
-      "hyp": "āb",
+      "truth": "a\u0304\u0301b",
+      "hyp": "a\u0304b",
       "expected_grapheme_nes": 0.5,
       "notes": "Non-precomposable stacked combining marks remain 1 grapheme cluster (NES = 1 - 1/2 = 0.5) while code-point NES sees 1 edit across 4 code points (0.75)."
     },
@@ -56,24 +56,24 @@
     {
       "id": "bidi_controls_stripped_no_reorder",
       "kind": "nes_exact",
-      "truth": "مرحبا بالعالم",
-      "hyp": "‏مرحبا‪ بالعالم‬⁦⁩‎",
+      "truth": "\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645",
+      "hyp": "\u200f\u0645\u0631\u062d\u0628\u0627\u202a \u0628\u0627\u0644\u0639\u0627\u0644\u0645\u202c\u2066\u2069\u200e",
       "expected_nes": 1.0,
       "notes": "Bidi control characters (LRM/RLM/LRE/PDF/isolates) are stripped; logical order is never reordered."
     },
     {
       "id": "hebrew_nikud_logical_order",
       "kind": "nes_exact",
-      "truth": "שָׁלוֹם",
-      "hyp": "שָׁלוֹם",
+      "truth": "\u05e9\u05b8\u05c1\u05dc\u05d5\u05b9\u05dd",
+      "hyp": "\u05e9\u05c1\u05b8\u05dc\u05d5\u05b9\u05dd",
       "expected_nes": 1.0,
       "notes": "Canonical combining class reordering under NFC makes Hebrew nikud order invariant."
     },
     {
       "id": "quote_dash_whitespace_folding",
       "kind": "nes_exact",
-      "truth": "He said, \"well — it's fine.\"",
-      "hyp": "He   said, “well – it’s\tfine.”",
+      "truth": "He said, \"well \u2014 it's fine.\"",
+      "hyp": "He   said, \u201cwell \u2013 it\u2019s\tfine.\u201d",
       "expected_nes": 1.0,
       "notes": "Curly quotes, en/em/minus dashes, and repeated whitespace fold deterministically."
     },
@@ -89,17 +89,15 @@
     {
       "id": "cjk_word_tokenization",
       "kind": "cjk_tokens",
-      "text": "明史卷一",
+      "text": "\u660e\u53f2\u5377\u4e00",
       "expected_token_count": 4,
       "notes": "Each CJK ideograph counts as one word token for Word F1."
     },
     {
       "id": "turkish_dotted_i_lowercase",
       "kind": "tokens_exact",
-      "text": "İstanbul",
-      "expected_tokens": [
-        "istanbul"
-      ],
+      "text": "\u0130stanbul",
+      "expected_tokens": ["istanbul"],
       "notes": "Capital dotted I (U+0130) lowercases cleanly without leaving an artifact combining dot above."
     },
     {

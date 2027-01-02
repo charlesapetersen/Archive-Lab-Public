@@ -1,0 +1,6354 @@
+{
+  "atlasStrataCount": 1177,
+  "catalogVersion": "2026.12.31",
+  "cloudPageRates": [
+    {
+      "modelID": "mistral-ocr-latest",
+      "perPageUSD": 0.004,
+      "provider": "mistral"
+    }
+  ],
+  "cloudTokenRates": [
+    {
+      "inputPer1M": 2.0,
+      "modelID": "claude-sonnet-5-5",
+      "outputPer1M": 10.0,
+      "provider": "anthropic"
+    },
+    {
+      "inputPer1M": 3.0,
+      "modelID": "claude-sonnet-4-6",
+      "outputPer1M": 15.0,
+      "provider": "anthropic"
+    },
+    {
+      "inputPer1M": 15.0,
+      "modelID": "claude-opus-4-6",
+      "outputPer1M": 75.0,
+      "provider": "anthropic"
+    },
+    {
+      "cachedInputPer1M": 0.075,
+      "inputPer1M": 1.5,
+      "modelID": "gemini-4-hydrogen",
+      "outputPer1M": 7.5,
+      "provider": "gemini"
+    },
+    {
+      "inputPer1M": 1.5,
+      "introductory": {
+        "endsAt": "2027-01-01T00:00:00Z",
+        "inputPer1M": 0.75,
+        "outputPer1M": 3.75
+      },
+      "modelID": "gemini-3.8-flash",
+      "outputPer1M": 7.5,
+      "provider": "gemini"
+    },
+    {
+      "inputPer1M": 0.3,
+      "modelID": "gemini-3.5-flash-lite",
+      "outputPer1M": 2.5,
+      "provider": "gemini"
+    },
+    {
+      "inputPer1M": 0.25,
+      "modelID": "gemini-3.1-flash-lite",
+      "outputPer1M": 1.5,
+      "provider": "gemini"
+    },
+    {
+      "inputPer1M": 1.5,
+      "modelID": "gemini-3.5-flash",
+      "outputPer1M": 9.0,
+      "provider": "gemini"
+    },
+    {
+      "inputPer1M": 2.0,
+      "modelID": "gemini-3.1-pro",
+      "outputPer1M": 12.0,
+      "provider": "gemini"
+    },
+    {
+      "inputPer1M": 0.5,
+      "modelID": "gemini-3-flash-preview",
+      "outputPer1M": 3.0,
+      "provider": "gemini"
+    },
+    {
+      "inputPer1M": 0.075,
+      "modelID": "gemini-2.5-flash",
+      "outputPer1M": 0.3,
+      "provider": "gemini"
+    },
+    {
+      "inputPer1M": 0.0375,
+      "modelID": "gemini-2.5-flash-lite",
+      "outputPer1M": 0.15,
+      "provider": "gemini"
+    },
+    {
+      "inputPer1M": 1.25,
+      "modelID": "gemini-2.5-pro",
+      "outputPer1M": 10.0,
+      "provider": "gemini"
+    },
+    {
+      "inputPer1M": 0.75,
+      "modelID": "gpt-5.4-mini",
+      "outputPer1M": 4.5,
+      "provider": "openai"
+    },
+    {
+      "inputPer1M": 0.05,
+      "modelID": "gpt-5-nano",
+      "outputPer1M": 0.4,
+      "provider": "openai"
+    },
+    {
+      "inputPer1M": 0.25,
+      "modelID": "gpt-5-mini",
+      "outputPer1M": 2.0,
+      "provider": "openai"
+    },
+    {
+      "inputPer1M": 2.5,
+      "modelID": "gpt-5.4",
+      "outputPer1M": 15.0,
+      "provider": "openai"
+    },
+    {
+      "inputPer1M": 5.0,
+      "modelID": "gpt-5.5",
+      "outputPer1M": 30.0,
+      "provider": "openai"
+    },
+    {
+      "inputPer1M": 0.2,
+      "modelID": "qwen/qwen3-vl-235b-a22b-instruct",
+      "outputPer1M": 0.88,
+      "precision": "fp8",
+      "provider": "openrouter",
+      "providerTag": "deepinfra/fp8"
+    },
+    {
+      "inputPer1M": 0.25,
+      "modelID": "qwen/qwen3.6-27b",
+      "outputPer1M": 2.0,
+      "precision": "fp8",
+      "provider": "openrouter",
+      "providerTag": "chutes/fp8"
+    },
+    {
+      "inputPer1M": 0.15,
+      "modelID": "z-ai/glm-5.3-flash",
+      "outputPer1M": 0.5,
+      "precision": "fp8",
+      "provider": "openrouter",
+      "providerTag": "z-ai"
+    },
+    {
+      "inputPer1M": 0.15,
+      "modelID": "qwen/qwen3.8-flash",
+      "outputPer1M": 0.47,
+      "precision": "unknown",
+      "provider": "openrouter",
+      "providerTag": "alibaba"
+    },
+    {
+      "inputPer1M": 0.1,
+      "modelID": "qwen/qwen3.5-9b",
+      "outputPer1M": 0.15,
+      "precision": "bf16",
+      "provider": "openrouter",
+      "providerTag": "deepinfra/bf16"
+    },
+    {
+      "inputPer1M": 0.25,
+      "modelID": "qwen/qwen3-vl-8b-instruct",
+      "outputPer1M": 0.75,
+      "precision": "bf16",
+      "provider": "openrouter",
+      "providerTag": "parasail/bf16"
+    },
+    {
+      "inputPer1M": 0.15,
+      "modelID": "qwen/qwen3-vl-30b-a3b-instruct",
+      "outputPer1M": 0.6,
+      "precision": "fp8",
+      "provider": "openrouter",
+      "providerTag": "deepinfra/fp8"
+    },
+    {
+      "inputPer1M": 0.14,
+      "modelID": "qwen/qwen3.5-35b-a3b",
+      "outputPer1M": 1.0,
+      "precision": "fp8",
+      "provider": "openrouter",
+      "providerTag": "deepinfra/fp8"
+    },
+    {
+      "inputPer1M": 1.5,
+      "modelID": "mistralai/mistral-medium-3-5",
+      "outputPer1M": 7.5,
+      "precision": "unknown",
+      "provider": "openrouter",
+      "providerTag": "mistral"
+    },
+    {
+      "cachedInputPer1M": 0.075,
+      "inputPer1M": 1.5,
+      "modelID": "google/gemini-4-hydrogen",
+      "outputPer1M": 7.5,
+      "precision": "",
+      "provider": "openrouter",
+      "providerTag": "google-ai-studio"
+    },
+    {
+      "inputPer1M": 1.65,
+      "introductory": {
+        "endsAt": "2027-01-01T00:00:00Z",
+        "inputPer1M": 0.825,
+        "outputPer1M": 4.125
+      },
+      "modelID": "google/gemini-3.8-flash",
+      "outputPer1M": 8.25,
+      "precision": "",
+      "provider": "openrouter",
+      "providerTag": "google-ai-studio"
+    },
+    {
+      "inputPer1M": 0.33,
+      "modelID": "google/gemini-3.5-flash-lite",
+      "outputPer1M": 2.75,
+      "precision": "",
+      "provider": "openrouter",
+      "providerTag": "google-ai-studio"
+    },
+    {
+      "inputPer1M": 0.275,
+      "modelID": "google/gemini-3.1-flash-lite",
+      "outputPer1M": 1.65,
+      "precision": "",
+      "provider": "openrouter",
+      "providerTag": "google-ai-studio"
+    },
+    {
+      "inputPer1M": 1.65,
+      "modelID": "google/gemini-3.5-flash",
+      "outputPer1M": 9.9,
+      "precision": "",
+      "provider": "openrouter",
+      "providerTag": "google-ai-studio"
+    },
+    {
+      "inputPer1M": 2.2,
+      "modelID": "google/gemini-3.1-pro-preview",
+      "outputPer1M": 13.2,
+      "precision": "",
+      "provider": "openrouter",
+      "providerTag": "google-ai-studio"
+    },
+    {
+      "inputPer1M": 0.825,
+      "modelID": "openai/gpt-5.4-mini",
+      "outputPer1M": 4.95,
+      "precision": "",
+      "provider": "openrouter",
+      "providerTag": "openai"
+    },
+    {
+      "inputPer1M": 2.2,
+      "modelID": "anthropic/claude-sonnet-5.5",
+      "outputPer1M": 11.0,
+      "precision": "",
+      "provider": "openrouter",
+      "providerTag": "anthropic"
+    }
+  ],
+  "generatedAt": "2026-12-31T13:28:39Z",
+  "languages": {
+    "broaderExamples": [
+      "ain",
+      "ar",
+      "arc",
+      "as",
+      "ban",
+      "be",
+      "bn",
+      "bo",
+      "ca",
+      "ceb",
+      "chg",
+      "cop",
+      "cs",
+      "cu",
+      "cy",
+      "da",
+      "de",
+      "el",
+      "en",
+      "es",
+      "fa",
+      "fr",
+      "ga",
+      "gez",
+      "grc",
+      "gu",
+      "ha",
+      "haw",
+      "he",
+      "hi",
+      "hu",
+      "hy",
+      "it",
+      "ja",
+      "jrb",
+      "jv",
+      "kn",
+      "ko",
+      "la",
+      "lzh",
+      "ml",
+      "mr",
+      "ms",
+      "nl",
+      "or",
+      "pa",
+      "pam",
+      "pl",
+      "pt",
+      "ro",
+      "ru",
+      "sa",
+      "si",
+      "sv",
+      "syc",
+      "ta",
+      "te",
+      "th",
+      "tr",
+      "uk",
+      "ur",
+      "vi",
+      "wo",
+      "yi",
+      "zh"
+    ],
+    "limitedExamples": [
+      "aa",
+      "abe",
+      "acf",
+      "ale",
+      "alq",
+      "am",
+      "ame",
+      "ana",
+      "ang",
+      "apb",
+      "arn",
+      "arp",
+      "arw",
+      "awa",
+      "awn",
+      "axb",
+      "bal",
+      "bcl",
+      "bej",
+      "bg",
+      "bgs",
+      "bjb",
+      "br",
+      "bra",
+      "brh",
+      "brx",
+      "bug",
+      "cak",
+      "chb",
+      "chn",
+      "chr",
+      "clm",
+      "cni",
+      "co",
+      "cro",
+      "css",
+      "dak",
+      "dcr",
+      "del",
+      "dhd",
+      "dif",
+      "doi",
+      "dsb",
+      "dum",
+      "ess",
+      "esu",
+      "et",
+      "ff",
+      "fi",
+      "fj",
+      "fo",
+      "fro",
+      "fut",
+      "fuy",
+      "fvr",
+      "gbb",
+      "gcr",
+      "gmh",
+      "gml",
+      "guk",
+      "hai",
+      "hat",
+      "hid",
+      "hil",
+      "hr",
+      "hsb",
+      "hus",
+      "iba",
+      "id",
+      "ig",
+      "ilo",
+      "iow",
+      "is",
+      "jam",
+      "jmc",
+      "jpr",
+      "ka",
+      "kaw",
+      "kca",
+      "kha",
+      "kio",
+      "kk",
+      "kld",
+      "km",
+      "kok",
+      "kpg",
+      "kpv",
+      "ks",
+      "kuz",
+      "kzw",
+      "lad",
+      "lah",
+      "lbk",
+      "llu",
+      "lou",
+      "lt",
+      "lus",
+      "lv",
+      "mad",
+      "mai",
+      "mas",
+      "mdf",
+      "mdh",
+      "mez",
+      "mfe",
+      "mg",
+      "mhq",
+      "mi",
+      "min",
+      "mix",
+      "mk",
+      "mn",
+      "mni",
+      "mnv",
+      "moh",
+      "mom",
+      "mrq",
+      "mt",
+      "mtt",
+      "mus",
+      "mwo",
+      "my",
+      "nah",
+      "nay",
+      "nb",
+      "nci",
+      "ne",
+      "new",
+      "nho",
+      "niu",
+      "nkr",
+      "non",
+      "nrb",
+      "nrk",
+      "nuq",
+      "nur",
+      "nys",
+      "ofo",
+      "oge",
+      "oj",
+      "ojv",
+      "oko",
+      "oma",
+      "ona",
+      "ono",
+      "onw",
+      "opt",
+      "orv",
+      "osp",
+      "ota",
+      "otb",
+      "ote",
+      "otk",
+      "otw",
+      "pag",
+      "pap",
+      "paw",
+      "pgl",
+      "pi",
+      "pib",
+      "piv",
+      "pmt",
+      "ps",
+      "qu",
+      "quc",
+      "rar",
+      "rbp",
+      "rm",
+      "rrm",
+      "sat",
+      "sco",
+      "sd",
+      "sei",
+      "shh",
+      "shp",
+      "sk",
+      "sky",
+      "sl",
+      "sm",
+      "so",
+      "sq",
+      "sr",
+      "srn",
+      "ssy",
+      "su",
+      "sw",
+      "tcy",
+      "thv",
+      "tig",
+      "tkp",
+      "tl",
+      "tli",
+      "tmr",
+      "to",
+      "tpw",
+      "tru",
+      "ty",
+      "uve",
+      "vec",
+      "vmw",
+      "war",
+      "win",
+      "wrh",
+      "wya",
+      "wyy",
+      "xbc",
+      "xda",
+      "xdk",
+      "xh",
+      "xlc",
+      "xly",
+      "xtv",
+      "xul",
+      "yae",
+      "yao",
+      "yej",
+      "yrk",
+      "yrl",
+      "yua",
+      "yue",
+      "zab",
+      "zku",
+      "zoc",
+      "zu"
+    ],
+    "sampleNotes": {
+      "aa": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "abe": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "acf": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "ain": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 3 of 3.",
+      "ale": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "alq": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 1 of 2. Tier 2 reference text (not independently verified): 1 of 2. Local runs only: 1 of 2.",
+      "am": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2. Tier 2 reference text (not independently verified): 1 of 2.",
+      "ame": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "ana": "1 measured stratum in the Historian's Atlas. Local runs only: 1 of 1.",
+      "ang": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "apb": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "ar": "57 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 42 of 57. Tier 2 reference text (not independently verified): 7 of 57. Local runs only: 14 of 57. Small specimens (fewer than 10 pages): 2 of 57.",
+      "arc": "8 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 7 of 8. Tier 2 reference text (not independently verified): 4 of 8. Local runs only: 1 of 8.",
+      "arn": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2. Tier 2 reference text (not independently verified): 2 of 2.",
+      "arp": "1 measured stratum in the Historian's Atlas. Tier 2 reference text (not independently verified): 1 of 1. Local runs only: 1 of 1.",
+      "arw": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "as": "6 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 5 of 6. Tier 2 reference text (not independently verified): 1 of 6. Local runs only: 1 of 6.",
+      "awa": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2. Tier 2 reference text (not independently verified): 2 of 2.",
+      "awn": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "axb": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "bal": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "ban": "4 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 4 of 4. Tier 2 reference text (not independently verified): 1 of 4.",
+      "bcl": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "be": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 3. Local runs only: 1 of 3.",
+      "bej": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "bg": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2.",
+      "bgs": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "bjb": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "bn": "18 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 14 of 18. Tier 2 reference text (not independently verified): 7 of 18. Local runs only: 4 of 18.",
+      "bo": "16 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 12 of 16. Local runs only: 4 of 16.",
+      "br": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "bra": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "brh": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "brx": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "bug": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2.",
+      "ca": "5 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 3 of 5. Tier 2 reference text (not independently verified): 1 of 5. Local runs only: 2 of 5.",
+      "cak": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "ceb": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 1 of 3. Local runs only: 2 of 3.",
+      "chb": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "chg": "7 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 6 of 7. Tier 2 reference text (not independently verified): 1 of 7. Local runs only: 1 of 7.",
+      "chn": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "chr": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 3 of 3. Tier 2 reference text (not independently verified): 1 of 3.",
+      "clm": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "cni": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "co": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "cop": "9 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 7 of 9. Local runs only: 2 of 9.",
+      "cro": "1 measured stratum in the Historian's Atlas. Tier 2 reference text (not independently verified): 1 of 1. Local runs only: 1 of 1.",
+      "cs": "12 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 9 of 12. Tier 2 reference text (not independently verified): 5 of 12. Local runs only: 3 of 12.",
+      "css": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "cu": "9 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 8 of 9. Tier 2 reference text (not independently verified): 1 of 9. Local runs only: 1 of 9.",
+      "cy": "4 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 3 of 4. Local runs only: 1 of 4.",
+      "da": "11 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 8 of 11. Tier 2 reference text (not independently verified): 4 of 11. Local runs only: 3 of 11.",
+      "dak": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 1 of 2. Tier 2 reference text (not independently verified): 2 of 2. Local runs only: 1 of 2.",
+      "dcr": "1 measured stratum in the Historian's Atlas. Local runs only: 1 of 1.",
+      "de": "44 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 34 of 44. Tier 2 reference text (not independently verified): 12 of 44. Local runs only: 8 of 44.",
+      "del": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "dhd": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "dif": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "doi": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "dsb": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "dum": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "el": "25 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 15 of 25. Tier 2 reference text (not independently verified): 13 of 25. Local runs only: 9 of 25. Small specimens (fewer than 10 pages): 1 of 25.",
+      "en": "109 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 85 of 109. Tier 2 reference text (not independently verified): 59 of 109. Local runs only: 18 of 109.",
+      "es": "45 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 38 of 45. Tier 2 reference text (not independently verified): 17 of 45. Local runs only: 6 of 45.",
+      "ess": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "esu": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "et": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "fa": "27 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 20 of 27. Tier 2 reference text (not independently verified): 6 of 27. Local runs only: 7 of 27.",
+      "ff": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "fi": "4 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 4 of 4. Tier 2 reference text (not independently verified): 2 of 4.",
+      "fj": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "fo": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "fr": "40 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 39 of 40. Tier 2 reference text (not independently verified): 16 of 40. Local runs only: 1 of 40.",
+      "fro": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "fut": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "fuy": "1 measured stratum in the Historian's Atlas. Tier 2 reference text (not independently verified): 1 of 1. Local runs only: 1 of 1.",
+      "fvr": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "ga": "6 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 6. Tier 2 reference text (not independently verified): 1 of 6. Local runs only: 4 of 6.",
+      "gbb": "1 measured stratum in the Historian's Atlas. Tier 2 reference text (not independently verified): 1 of 1. Local runs only: 1 of 1.",
+      "gcr": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2. Tier 2 reference text (not independently verified): 2 of 2.",
+      "gez": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 3 of 3.",
+      "gmh": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "gml": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2.",
+      "grc": "24 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 21 of 24. Tier 2 reference text (not independently verified): 2 of 24. Local runs only: 3 of 24.",
+      "gu": "7 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 7 of 7. Tier 2 reference text (not independently verified): 1 of 7.",
+      "guk": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "ha": "5 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 5 of 5.",
+      "hai": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "hat": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "haw": "4 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 4 of 4.",
+      "he": "30 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 19 of 30. Tier 2 reference text (not independently verified): 11 of 30. Local runs only: 10 of 30.",
+      "hi": "31 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 14 of 31. Tier 2 reference text (not independently verified): 1 of 31. Local runs only: 16 of 31.",
+      "hid": "1 measured stratum in the Historian's Atlas. Tier 2 reference text (not independently verified): 1 of 1. Local runs only: 1 of 1.",
+      "hil": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 1 of 2. Local runs only: 1 of 2.",
+      "hr": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 1 of 2. Local runs only: 1 of 2.",
+      "hsb": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "hu": "13 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 10 of 13. Tier 2 reference text (not independently verified): 7 of 13. Local runs only: 3 of 13.",
+      "hus": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "hy": "13 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 12 of 13. Tier 2 reference text (not independently verified): 4 of 13. Local runs only: 1 of 13.",
+      "iba": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "id": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 3 of 3. Tier 2 reference text (not independently verified): 1 of 3. Small specimens (fewer than 10 pages): 1 of 3.",
+      "ig": "1 measured stratum in the Historian's Atlas. Local runs only: 1 of 1.",
+      "ilo": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "iow": "1 measured stratum in the Historian's Atlas. Tier 2 reference text (not independently verified): 1 of 1. Local runs only: 1 of 1.",
+      "is": "5 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 3 of 5. Tier 2 reference text (not independently verified): 4 of 5. Local runs only: 2 of 5. Small specimens (fewer than 10 pages): 1 of 5.",
+      "it": "24 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 22 of 24. Tier 2 reference text (not independently verified): 3 of 24. Local runs only: 2 of 24.",
+      "ja": "41 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 29 of 41. Tier 2 reference text (not independently verified): 7 of 41. Local runs only: 12 of 41.",
+      "jam": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "jmc": "1 measured stratum in the Historian's Atlas. Tier 2 reference text (not independently verified): 1 of 1. Local runs only: 1 of 1.",
+      "jpr": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "jrb": "5 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 5 of 5. Tier 2 reference text (not independently verified): 1 of 5.",
+      "jv": "5 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 5 of 5. Tier 2 reference text (not independently verified): 1 of 5.",
+      "ka": "4 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 3 of 4. Tier 2 reference text (not independently verified): 4 of 4. Local runs only: 1 of 4.",
+      "kaw": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "kca": "1 measured stratum in the Historian's Atlas. Tier 2 reference text (not independently verified): 1 of 1. Local runs only: 1 of 1.",
+      "kha": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 1 of 2. Local runs only: 1 of 2.",
+      "kio": "1 measured stratum in the Historian's Atlas. Tier 2 reference text (not independently verified): 1 of 1. Local runs only: 1 of 1.",
+      "kk": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "kld": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "km": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 3 of 3. Tier 2 reference text (not independently verified): 2 of 3.",
+      "kn": "10 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 8 of 10. Local runs only: 2 of 10.",
+      "ko": "19 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 17 of 19. Tier 2 reference text (not independently verified): 12 of 19. Local runs only: 2 of 19.",
+      "kok": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "kpg": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "kpv": "1 measured stratum in the Historian's Atlas. Local runs only: 1 of 1.",
+      "ks": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "kuz": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "kzw": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "la": "39 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 32 of 39. Tier 2 reference text (not independently verified): 8 of 39. Local runs only: 6 of 39.",
+      "lad": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 3 of 3. Tier 2 reference text (not independently verified): 1 of 3.",
+      "lah": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "lbk": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "llu": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "lou": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "lt": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "lus": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "lv": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2. Tier 2 reference text (not independently verified): 2 of 2.",
+      "lzh": "14 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 12 of 14. Tier 2 reference text (not independently verified): 4 of 14. Local runs only: 2 of 14.",
+      "mad": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "mai": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "mas": "1 measured stratum in the Historian's Atlas. Tier 2 reference text (not independently verified): 1 of 1. Local runs only: 1 of 1.",
+      "mdf": "1 measured stratum in the Historian's Atlas. Tier 2 reference text (not independently verified): 1 of 1. Local runs only: 1 of 1.",
+      "mdh": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "mez": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "mfe": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2. Tier 2 reference text (not independently verified): 1 of 2.",
+      "mg": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2. Tier 2 reference text (not independently verified): 1 of 2.",
+      "mhq": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "mi": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 3 of 3. Tier 2 reference text (not independently verified): 2 of 3.",
+      "min": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "mix": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "mk": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "ml": "11 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 8 of 11. Tier 2 reference text (not independently verified): 4 of 11. Local runs only: 3 of 11.",
+      "mn": "1 measured stratum in the Historian's Atlas. Tier 2 reference text (not independently verified): 1 of 1. Local runs only: 1 of 1.",
+      "mni": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "mnv": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "moh": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "mom": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "mr": "5 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 4 of 5. Tier 2 reference text (not independently verified): 1 of 5. Local runs only: 1 of 5.",
+      "mrq": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "ms": "6 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 6 of 6. Tier 2 reference text (not independently verified): 2 of 6.",
+      "mt": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "mtt": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2. Tier 2 reference text (not independently verified): 1 of 2.",
+      "mus": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "mwo": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "my": "5 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 5 of 5. Tier 2 reference text (not independently verified): 3 of 5.",
+      "nah": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 3 of 3. Tier 2 reference text (not independently verified): 1 of 3.",
+      "nay": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "nb": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "nci": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2. Tier 2 reference text (not independently verified): 1 of 2.",
+      "ne": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2.",
+      "new": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2.",
+      "nho": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "niu": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "nkr": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "nl": "21 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 15 of 21. Tier 2 reference text (not independently verified): 4 of 21. Local runs only: 6 of 21.",
+      "non": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 1 of 2. Local runs only: 1 of 2.",
+      "nrb": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "nrk": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "nuq": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "nur": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "nys": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "ofo": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "oge": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2. Tier 2 reference text (not independently verified): 1 of 2.",
+      "oj": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "ojv": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "oko": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2.",
+      "oma": "1 measured stratum in the Historian's Atlas. Tier 2 reference text (not independently verified): 1 of 1. Local runs only: 1 of 1.",
+      "ona": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "ono": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "onw": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "opt": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "or": "5 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 5 of 5.",
+      "orv": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "osp": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "ota": "5 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 4 of 5. Tier 2 reference text (not independently verified): 2 of 5. Local runs only: 1 of 5. Small specimens (fewer than 10 pages): 1 of 5.",
+      "otb": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "ote": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "otk": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "otw": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "pa": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 3 of 3.",
+      "pag": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "pam": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 1 of 3. Local runs only: 2 of 3.",
+      "pap": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "paw": "1 measured stratum in the Historian's Atlas. Tier 2 reference text (not independently verified): 1 of 1. Local runs only: 1 of 1.",
+      "pgl": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "pi": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "pib": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "piv": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "pl": "9 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 7 of 9. Tier 2 reference text (not independently verified): 1 of 9. Local runs only: 2 of 9.",
+      "pmt": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "ps": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Small specimens (fewer than 10 pages): 1 of 1.",
+      "pt": "21 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 16 of 21. Tier 2 reference text (not independently verified): 7 of 21. Local runs only: 4 of 21.",
+      "qu": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "quc": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "rar": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2. Tier 2 reference text (not independently verified): 2 of 2.",
+      "rbp": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "rm": "1 measured stratum in the Historian's Atlas. Local runs only: 1 of 1.",
+      "ro": "9 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 6 of 9. Tier 2 reference text (not independently verified): 5 of 9. Local runs only: 3 of 9.",
+      "rrm": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "ru": "53 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 28 of 53. Tier 2 reference text (not independently verified): 10 of 53. Local runs only: 24 of 53. Small specimens (fewer than 10 pages): 1 of 53.",
+      "sa": "13 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 9 of 13. Tier 2 reference text (not independently verified): 3 of 13. Local runs only: 3 of 13.",
+      "sat": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2.",
+      "sco": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2. Tier 2 reference text (not independently verified): 1 of 2.",
+      "sd": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "sei": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "shh": "1 measured stratum in the Historian's Atlas. Tier 2 reference text (not independently verified): 1 of 1. Local runs only: 1 of 1.",
+      "shp": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "si": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 3 of 3.",
+      "sk": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 3 of 3. Tier 2 reference text (not independently verified): 2 of 3.",
+      "sky": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "sl": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 3. Tier 2 reference text (not independently verified): 1 of 3. Local runs only: 1 of 3.",
+      "sm": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "so": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1. Small specimens (fewer than 10 pages): 1 of 1.",
+      "sq": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "sr": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "srn": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "ssy": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "su": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2.",
+      "sv": "14 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 10 of 14. Tier 2 reference text (not independently verified): 5 of 14. Local runs only: 4 of 14.",
+      "sw": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2. Tier 2 reference text (not independently verified): 1 of 2.",
+      "syc": "7 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 7 of 7. Tier 2 reference text (not independently verified): 1 of 7.",
+      "ta": "16 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 15 of 16. Tier 2 reference text (not independently verified): 7 of 16. Local runs only: 1 of 16.",
+      "tcy": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "te": "13 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 9 of 13. Tier 2 reference text (not independently verified): 1 of 13. Local runs only: 4 of 13.",
+      "th": "9 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 8 of 9. Tier 2 reference text (not independently verified): 4 of 9. Local runs only: 1 of 9. Small specimens (fewer than 10 pages): 1 of 9.",
+      "thv": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "tig": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "tkp": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "tl": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "tli": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "tmr": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2.",
+      "to": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "tpw": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2. Tier 2 reference text (not independently verified): 1 of 2.",
+      "tr": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 3. Local runs only: 1 of 3.",
+      "tru": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "ty": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "uk": "20 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 16 of 20. Tier 2 reference text (not independently verified): 6 of 20. Local runs only: 4 of 20.",
+      "ur": "7 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 5 of 7. Tier 2 reference text (not independently verified): 1 of 7. Local runs only: 2 of 7.",
+      "uve": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "vec": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "vi": "6 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 5 of 6. Tier 2 reference text (not independently verified): 3 of 6. Local runs only: 1 of 6. Small specimens (fewer than 10 pages): 1 of 6.",
+      "vmw": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "war": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 1 of 2. Tier 2 reference text (not independently verified): 1 of 2. Local runs only: 1 of 2.",
+      "win": "1 measured stratum in the Historian's Atlas. Tier 2 reference text (not independently verified): 1 of 1. Local runs only: 1 of 1.",
+      "wo": "9 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 4 of 9. Local runs only: 5 of 9.",
+      "wrh": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2. Tier 2 reference text (not independently verified): 1 of 2.",
+      "wya": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "wyy": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "xbc": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "xda": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "xdk": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "xh": "2 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 2 of 2.",
+      "xlc": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "xly": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "xtv": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "xul": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "yae": "1 measured stratum in the Historian's Atlas. Local runs only: 1 of 1.",
+      "yao": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "yej": "1 measured stratum in the Historian's Atlas. Local runs only: 1 of 1.",
+      "yi": "10 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 9 of 10. Tier 2 reference text (not independently verified): 1 of 10. Local runs only: 1 of 10. Small specimens (fewer than 10 pages): 1 of 10.",
+      "yrk": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "yrl": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "yua": "3 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 3 of 3. Tier 2 reference text (not independently verified): 2 of 3.",
+      "yue": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "zab": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1.",
+      "zh": "25 measured strata in the Historian's Atlas. Agent-assisted command-line runs: 20 of 25. Tier 2 reference text (not independently verified): 9 of 25. Local runs only: 4 of 25.",
+      "zku": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "zoc": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1. Tier 2 reference text (not independently verified): 1 of 1.",
+      "zu": "1 measured stratum in the Historian's Atlas. Agent-assisted command-line runs: 1 of 1."
+    },
+    "strataCounts": {
+      "aa": 1,
+      "abe": 1,
+      "acf": 1,
+      "ain": 3,
+      "ale": 1,
+      "alq": 2,
+      "am": 2,
+      "ame": 1,
+      "ana": 1,
+      "ang": 1,
+      "apb": 1,
+      "ar": 57,
+      "arc": 8,
+      "arn": 2,
+      "arp": 1,
+      "arw": 1,
+      "as": 6,
+      "awa": 2,
+      "awn": 1,
+      "axb": 1,
+      "bal": 1,
+      "ban": 4,
+      "bcl": 1,
+      "be": 3,
+      "bej": 1,
+      "bg": 2,
+      "bgs": 1,
+      "bjb": 1,
+      "bn": 18,
+      "bo": 16,
+      "br": 1,
+      "bra": 1,
+      "brh": 1,
+      "brx": 1,
+      "bug": 2,
+      "ca": 5,
+      "cak": 1,
+      "ceb": 3,
+      "chb": 1,
+      "chg": 7,
+      "chn": 1,
+      "chr": 3,
+      "clm": 1,
+      "cni": 1,
+      "co": 1,
+      "cop": 9,
+      "cro": 1,
+      "cs": 12,
+      "css": 1,
+      "cu": 9,
+      "cy": 4,
+      "da": 11,
+      "dak": 2,
+      "dcr": 1,
+      "de": 44,
+      "del": 1,
+      "dhd": 1,
+      "dif": 1,
+      "doi": 1,
+      "dsb": 1,
+      "dum": 1,
+      "el": 25,
+      "en": 109,
+      "es": 45,
+      "ess": 1,
+      "esu": 1,
+      "et": 1,
+      "fa": 27,
+      "ff": 1,
+      "fi": 4,
+      "fj": 1,
+      "fo": 1,
+      "fr": 40,
+      "fro": 1,
+      "fut": 1,
+      "fuy": 1,
+      "fvr": 1,
+      "ga": 6,
+      "gbb": 1,
+      "gcr": 2,
+      "gez": 3,
+      "gmh": 1,
+      "gml": 2,
+      "grc": 24,
+      "gu": 7,
+      "guk": 1,
+      "ha": 5,
+      "hai": 1,
+      "hat": 1,
+      "haw": 4,
+      "he": 30,
+      "hi": 31,
+      "hid": 1,
+      "hil": 2,
+      "hr": 2,
+      "hsb": 1,
+      "hu": 13,
+      "hus": 1,
+      "hy": 13,
+      "iba": 1,
+      "id": 3,
+      "ig": 1,
+      "ilo": 1,
+      "iow": 1,
+      "is": 5,
+      "it": 24,
+      "ja": 41,
+      "jam": 1,
+      "jmc": 1,
+      "jpr": 1,
+      "jrb": 5,
+      "jv": 5,
+      "ka": 4,
+      "kaw": 1,
+      "kca": 1,
+      "kha": 2,
+      "kio": 1,
+      "kk": 1,
+      "kld": 1,
+      "km": 3,
+      "kn": 10,
+      "ko": 19,
+      "kok": 1,
+      "kpg": 1,
+      "kpv": 1,
+      "ks": 1,
+      "kuz": 1,
+      "kzw": 1,
+      "la": 39,
+      "lad": 3,
+      "lah": 1,
+      "lbk": 1,
+      "llu": 1,
+      "lou": 1,
+      "lt": 1,
+      "lus": 1,
+      "lv": 2,
+      "lzh": 14,
+      "mad": 1,
+      "mai": 1,
+      "mas": 1,
+      "mdf": 1,
+      "mdh": 1,
+      "mez": 1,
+      "mfe": 2,
+      "mg": 2,
+      "mhq": 1,
+      "mi": 3,
+      "min": 1,
+      "mix": 1,
+      "mk": 1,
+      "ml": 11,
+      "mn": 1,
+      "mni": 1,
+      "mnv": 1,
+      "moh": 1,
+      "mom": 1,
+      "mr": 5,
+      "mrq": 1,
+      "ms": 6,
+      "mt": 1,
+      "mtt": 2,
+      "mus": 1,
+      "mwo": 1,
+      "my": 5,
+      "nah": 3,
+      "nay": 1,
+      "nb": 1,
+      "nci": 2,
+      "ne": 2,
+      "new": 2,
+      "nho": 1,
+      "niu": 1,
+      "nkr": 1,
+      "nl": 21,
+      "non": 2,
+      "nrb": 1,
+      "nrk": 1,
+      "nuq": 1,
+      "nur": 1,
+      "nys": 1,
+      "ofo": 1,
+      "oge": 2,
+      "oj": 1,
+      "ojv": 1,
+      "oko": 2,
+      "oma": 1,
+      "ona": 1,
+      "ono": 1,
+      "onw": 1,
+      "opt": 1,
+      "or": 5,
+      "orv": 1,
+      "osp": 1,
+      "ota": 5,
+      "otb": 1,
+      "ote": 1,
+      "otk": 1,
+      "otw": 1,
+      "pa": 3,
+      "pag": 1,
+      "pam": 3,
+      "pap": 1,
+      "paw": 1,
+      "pgl": 1,
+      "pi": 1,
+      "pib": 1,
+      "piv": 1,
+      "pl": 9,
+      "pmt": 1,
+      "ps": 1,
+      "pt": 21,
+      "qu": 1,
+      "quc": 1,
+      "rar": 2,
+      "rbp": 1,
+      "rm": 1,
+      "ro": 9,
+      "rrm": 1,
+      "ru": 53,
+      "sa": 13,
+      "sat": 2,
+      "sco": 2,
+      "sd": 1,
+      "sei": 1,
+      "shh": 1,
+      "shp": 1,
+      "si": 3,
+      "sk": 3,
+      "sky": 1,
+      "sl": 3,
+      "sm": 1,
+      "so": 1,
+      "sq": 1,
+      "sr": 1,
+      "srn": 1,
+      "ssy": 1,
+      "su": 2,
+      "sv": 14,
+      "sw": 2,
+      "syc": 7,
+      "ta": 16,
+      "tcy": 1,
+      "te": 13,
+      "th": 9,
+      "thv": 1,
+      "tig": 1,
+      "tkp": 1,
+      "tl": 1,
+      "tli": 1,
+      "tmr": 2,
+      "to": 1,
+      "tpw": 2,
+      "tr": 3,
+      "tru": 1,
+      "ty": 1,
+      "uk": 20,
+      "ur": 7,
+      "uve": 1,
+      "vec": 1,
+      "vi": 6,
+      "vmw": 1,
+      "war": 2,
+      "win": 1,
+      "wo": 9,
+      "wrh": 2,
+      "wya": 1,
+      "wyy": 1,
+      "xbc": 1,
+      "xda": 1,
+      "xdk": 1,
+      "xh": 2,
+      "xlc": 1,
+      "xly": 1,
+      "xtv": 1,
+      "xul": 1,
+      "yae": 1,
+      "yao": 1,
+      "yej": 1,
+      "yi": 10,
+      "yrk": 1,
+      "yrl": 1,
+      "yua": 3,
+      "yue": 1,
+      "zab": 1,
+      "zh": 25,
+      "zku": 1,
+      "zoc": 1,
+      "zu": 1
+    }
+  },
+  "localModels": [
+    {
+      "atlasSummary": "Strongest broad-coverage local generalist across printed, multilingual, and non-Latin archival material.",
+      "benchmarkRouteID": "qwen3.5-9b-mlx4",
+      "downloadGB": 6.0,
+      "handwrittenNES": 88.06,
+      "id": "mlx-community/Qwen3.5-9B-4bit",
+      "minMemoryGB": 16,
+      "name": "Qwen3.5 9B",
+      "overallNES": 92.51,
+      "peakGB": 9.1,
+      "precision": "4-bit",
+      "printedNES": 94.38,
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "generalist",
+        "printed",
+        "forms",
+        "multilingual",
+        "nonLatin"
+      ],
+      "runtimeKind": "mlx-standard",
+      "scoreBasis": "96-page-benchmark",
+      "secondsPerPage": 33.73,
+      "strengthEras": [
+        "modern",
+        "19c",
+        "earlyModern",
+        "medieval"
+      ],
+      "strengthKinds": [
+        "printed",
+        "forms",
+        "registers",
+        "newspapers",
+        "mixed"
+      ],
+      "strengthLanguages": [
+        "en",
+        "de",
+        "fr",
+        "es",
+        "it",
+        "pt",
+        "nl",
+        "ru",
+        "zh",
+        "ja",
+        "ko",
+        "ar",
+        "fa",
+        "he",
+        "el",
+        "grc",
+        "la"
+      ],
+      "strengthScripts": [
+        "latin",
+        "fraktur",
+        "cyrillic",
+        "chinese",
+        "japanese",
+        "korean",
+        "arabic",
+        "persianOttomanUrdu",
+        "hebrew",
+        "greek",
+        "devanagari"
+      ],
+      "typewrittenNES": 93.43
+    },
+    {
+      "atlasSummary": "Broad-coverage local reader that also powers on-device dating and item-field extraction.",
+      "benchmarkRouteID": "qwen3-vl-8b-mlx4",
+      "downloadGB": 5.8,
+      "handwrittenNES": 89.24,
+      "id": "mlx-community/Qwen3-VL-8B-Instruct-4bit",
+      "minMemoryGB": 16,
+      "name": "Qwen3-VL 8B",
+      "overallNES": 89.19,
+      "peakGB": 8.4,
+      "precision": "4-bit",
+      "printedNES": 89.76,
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "generalist",
+        "handwriting",
+        "dates",
+        "multilingual",
+        "nonLatin"
+      ],
+      "runtimeKind": "mlx-standard",
+      "scoreBasis": "96-page-benchmark",
+      "secondsPerPage": 35.09,
+      "strengthEras": [
+        "modern",
+        "19c",
+        "earlyModern"
+      ],
+      "strengthKinds": [
+        "handwritten",
+        "printed",
+        "forms",
+        "mixed"
+      ],
+      "strengthLanguages": [
+        "en",
+        "de",
+        "fr",
+        "es",
+        "it",
+        "nl",
+        "ru",
+        "zh",
+        "ja",
+        "ko",
+        "ar",
+        "he",
+        "el",
+        "la"
+      ],
+      "strengthScripts": [
+        "latin",
+        "fraktur",
+        "cyrillic",
+        "chinese",
+        "japanese",
+        "korean",
+        "arabic",
+        "hebrew",
+        "greek"
+      ],
+      "typewrittenNES": 91.71
+    },
+    {
+      "atlasSummary": "Fastest high-accuracy local Latin-script generalist and strongest local handwriting reader.",
+      "benchmarkRouteID": "lightonocr-3-4b-mlx8",
+      "downloadGB": 5.2,
+      "handwrittenNES": 89.91,
+      "id": "prithivMLmods/LightOnOCR-3-4B-MLX/8bit",
+      "minMemoryGB": 16,
+      "name": "LightOnOCR-3 4B",
+      "overallNES": 89.78,
+      "peakGB": 7.9,
+      "precision": "8-bit",
+      "printedNES": 89.76,
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "generalist",
+        "handwriting",
+        "printed",
+        "newspapers"
+      ],
+      "runtimeKind": "mlx-standard",
+      "scoreBasis": "96-page-benchmark",
+      "secondsPerPage": 23.5,
+      "strengthEras": [
+        "modern",
+        "19c",
+        "earlyModern"
+      ],
+      "strengthKinds": [
+        "handwritten",
+        "printed",
+        "newspapers",
+        "forms",
+        "mixed"
+      ],
+      "strengthLanguages": [
+        "en",
+        "de",
+        "fr",
+        "es",
+        "it",
+        "pt",
+        "nl",
+        "la",
+        "sv",
+        "da",
+        "nb",
+        "pl",
+        "cs"
+      ],
+      "strengthScripts": [
+        "latin",
+        "fraktur",
+        "kurrent"
+      ],
+      "typewrittenNES": 90.95
+    },
+    {
+      "atlasSummary": "Fast, lightweight local reader well suited to clean printed pages and compact storage budgets.",
+      "benchmarkRouteID": "ovisocr3-bf16",
+      "downloadGB": 1.7,
+      "handwrittenNES": 84.65,
+      "id": "ATH-MaaS/OvisOCR3",
+      "minMemoryGB": 18,
+      "name": "OvisOCR3",
+      "overallNES": 92.07,
+      "peakGB": 4.6,
+      "precision": "BF16",
+      "printedNES": 91.75,
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "compact",
+        "printed"
+      ],
+      "runtimeKind": "mlx-standard",
+      "scoreBasis": "96-page-benchmark",
+      "secondsPerPage": 10.98,
+      "strengthEras": [
+        "modern",
+        "19c"
+      ],
+      "strengthKinds": [
+        "printed",
+        "typewritten",
+        "newspapers"
+      ],
+      "strengthLanguages": [
+        "en",
+        "de",
+        "fr",
+        "es",
+        "zh",
+        "ja",
+        "ko"
+      ],
+      "strengthScripts": [
+        "latin",
+        "chinese",
+        "japanese",
+        "korean"
+      ],
+      "typewrittenNES": 95.46
+    },
+    {
+      "atlasSummary": "Compact fast local reader tuned for English and Chinese printed and typewritten pages.",
+      "benchmarkRouteID": "minicpm-ocr-1.0-mlx-bf16",
+      "downloadGB": 2.62,
+      "handwrittenNES": 84.57,
+      "id": "nativ-community/MiniCPM-OCR-1.0-bf16",
+      "minMemoryGB": 18,
+      "name": "MiniCPM-OCR 1.0",
+      "overallNES": 90.5,
+      "peakGB": 5.0,
+      "precision": "BF16",
+      "printedNES": 87.25,
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "compact",
+        "printed",
+        "typewritten"
+      ],
+      "runtimeKind": "mlx-compact",
+      "scoreBasis": "96-page-benchmark",
+      "secondsPerPage": 8.29,
+      "strengthEras": [
+        "modern"
+      ],
+      "strengthKinds": [
+        "printed",
+        "typewritten"
+      ],
+      "strengthLanguages": [
+        "en",
+        "zh"
+      ],
+      "strengthScripts": [
+        "latin",
+        "chinese"
+      ],
+      "typewrittenNES": 94.72
+    },
+    {
+      "atlasSummary": "Historical print and manuscript specialist (non-commercial / research license).",
+      "benchmarkRouteID": "churro-3b-mlx8",
+      "downloadGB": 7.53,
+      "handwrittenNES": 0.0,
+      "id": "stanford-oval/churro-3B",
+      "installedGB": 4.63,
+      "minMemoryGB": 16,
+      "name": "CHURRO-3B",
+      "overallNES": 0.0,
+      "peakGB": 5.8,
+      "precision": "8-bit",
+      "requiresNonCommercialClickThrough": true,
+      "roles": [
+        "historical",
+        "handwriting",
+        "printed"
+      ],
+      "runtimeKind": "mlx-standard",
+      "secondsPerPage": 9.37,
+      "stagingGB": 12.2,
+      "strengthEras": [
+        "earlyModern",
+        "medieval",
+        "ancient"
+      ],
+      "strengthKinds": [
+        "handwritten",
+        "printed"
+      ],
+      "strengthLanguages": [
+        "en",
+        "de",
+        "fr",
+        "es",
+        "it",
+        "nl",
+        "la",
+        "grc",
+        "he",
+        "ar",
+        "fa",
+        "ota"
+      ],
+      "strengthScripts": [
+        "latin",
+        "fraktur",
+        "kurrent",
+        "greek",
+        "hebrew",
+        "arabic",
+        "persianOttomanUrdu",
+        "cyrillic"
+      ]
+    },
+    {
+      "atlasSummary": "Local Indic specialist measured on Kannada, Gurmukhi, Gujarati, Malayalam, and Telugu print (Tamil and Odia excluded).",
+      "benchmarkRouteID": "emem-indic-ocr-v1-mlx-bf16",
+      "downloadGB": 1.93,
+      "handwrittenNES": 0.0,
+      "id": "ememdev/emem-indic-ocr-v1",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 18,
+      "name": "emem Indic OCR",
+      "overallNES": 0.0,
+      "overlapCaveat": "Exact training overlap is unknown; transfer to other collections is unverified. Tamil (33.1% NES) and Odia (53.8% NES) are excluded from automatic routing.",
+      "peakGB": 5.0,
+      "precision": "BF16",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "indic",
+        "printed"
+      ],
+      "runtimeKind": "mlx-standard",
+      "scoreBasis": "scriptBenchmark",
+      "secondsPerPage": 11.0,
+      "strengthEras": [
+        "modern",
+        "19c"
+      ],
+      "strengthKinds": [
+        "printed"
+      ],
+      "strengthLanguages": [
+        "kn",
+        "pa",
+        "gu",
+        "ml",
+        "te"
+      ],
+      "strengthScripts": [
+        "Knda",
+        "Guru",
+        "Gujr",
+        "Mlym",
+        "Telu"
+      ]
+    },
+    {
+      "atlasSummary": "Compact 1.10 GB 8-bit MLX reader for printed and multilingual pages on 16 GB+ Macs.",
+      "benchmarkRouteID": "paddleocr-vl-1.8-mlx8",
+      "downloadGB": 1.100170041,
+      "handwrittenNES": 0.0,
+      "id": "mlx-community/PaddleOCR-VL-1.8-8bit",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 16,
+      "name": "PaddleOCR-VL 1.8",
+      "overallNES": 0.0,
+      "overlapCaveat": "Compact 8-bit reader; prone to repetition loops on dense whole-page newspapers; exact public-page overlap unknown.",
+      "peakGB": 3.0,
+      "precision": "8-bit",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "compact",
+        "printed",
+        "multilingual",
+        "nonLatin"
+      ],
+      "runtimeKind": "mlx-standard",
+      "secondsPerPage": 6.1,
+      "strengthEras": [
+        "modern",
+        "19c"
+      ],
+      "strengthKinds": [
+        "printed",
+        "typewritten"
+      ],
+      "strengthLanguages": [
+        "en",
+        "de",
+        "fr",
+        "es",
+        "zh",
+        "ja",
+        "ko",
+        "ru",
+        "ar"
+      ],
+      "strengthScripts": [
+        "latin",
+        "chinese",
+        "japanese",
+        "korean",
+        "cyrillic",
+        "arabic"
+      ]
+    },
+    {
+      "atlasSummary": "Fast 1.77 GB BF16 body-only print and Markdown reader (omits headers/footers; 89.1% NES on the Mac benchmark).",
+      "benchmarkRouteID": "xiaomi-ocr-0-bf16",
+      "downloadGB": 1.766940039,
+      "handwrittenNES": 86.15,
+      "id": "SeerRay-Lab/Xiaomi-OCR-0",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 16,
+      "name": "Xiaomi-OCR-0",
+      "overallNES": 89.07,
+      "overlapCaveat": "Prompt intentionally omits page headers and footers and reflows line breaks; not recommended for newspapers or header-bearing pages.",
+      "peakGB": 4.5,
+      "precision": "BF16",
+      "printedNES": 87.38,
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "compact",
+        "bodyOnly",
+        "printed",
+        "typewritten"
+      ],
+      "runtimeKind": "mlx-standard",
+      "scoreBasis": "96-page-benchmark",
+      "secondsPerPage": 8.8,
+      "strengthEras": [
+        "modern",
+        "19c"
+      ],
+      "strengthKinds": [
+        "printed",
+        "typewritten"
+      ],
+      "strengthLanguages": [
+        "en",
+        "de",
+        "fr",
+        "es",
+        "zh"
+      ],
+      "strengthScripts": [
+        "latin",
+        "chinese"
+      ],
+      "typewrittenNES": 91.92
+    },
+    {
+      "atlasSummary": "Opt-in diagnostic Arabic reader (Apache 2.0; demoted from automatic routing due to 25.4% mean NES and 44.7% loop-cap rate).",
+      "benchmarkRouteID": "qari-ocr-v03-2b-mlx-fp16",
+      "downloadGB": 4.433927516,
+      "handwrittenNES": 0.0,
+      "id": "NAMAA-Space/Qari-OCR-v0.3-VL-2B-Instruct",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 16,
+      "name": "Qari-OCR 2B",
+      "overallNES": 0.0,
+      "overlapCaveat": "Demoted from automatic Arabic/Persian/Ottoman routing after 76-stratum failure-taxonomy audit (25.38% mean NES, 44.7% token-cap loops; trails Apple Vision by -35.95 pp and LightOnOCR-3 by -26.20 pp). Training sources are incompletely documented.",
+      "peakGB": 6.2,
+      "precision": "FP16",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "demoted",
+        "printed"
+      ],
+      "runtimeKind": "mlx-standard",
+      "secondsPerPage": 26.0,
+      "strengthEras": [
+        "modern",
+        "19c",
+        "earlyModern"
+      ],
+      "strengthKinds": [
+        "printed",
+        "handwritten"
+      ],
+      "strengthLanguages": [
+        "ar",
+        "fa",
+        "ota"
+      ],
+      "strengthScripts": [
+        "arabic",
+        "persianOttomanUrdu"
+      ]
+    },
+    {
+      "atlasSummary": "Local Indic print specialist across Bengali, Gujarati, Telugu, Devanagari, Malayalam, Kannada, and Gurmukhi (Apple Vision leads on printed Devanagari; Tamil and Odia excluded).",
+      "benchmarkRouteID": "altslate-indic-ocr-0.9b-mlx-bf16",
+      "downloadGB": 1.93028869,
+      "handwrittenNES": 0.0,
+      "id": "altslate/indic-ocr-0.9b",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 16,
+      "name": "altslate Indic OCR",
+      "overallNES": 0.0,
+      "overlapCaveat": "Trained on modern printed Indic corpora including Wikisource; exact edition overlap is unknown. Apple Vision leads on printed Devanagari (+5.98 pp, n=28); Tamil (44.6% NES) and Odia (Orya 40.3% NES, cloud recommended) are excluded from automatic routing.",
+      "peakGB": 4.0,
+      "precision": "BF16",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "indic",
+        "printed"
+      ],
+      "runtimeKind": "mlx-standard",
+      "scoreBasis": "scriptBenchmark",
+      "secondsPerPage": 7.0,
+      "strengthEras": [
+        "modern",
+        "19c"
+      ],
+      "strengthKinds": [
+        "printed"
+      ],
+      "strengthLanguages": [
+        "bn",
+        "gu",
+        "te",
+        "mr",
+        "hi",
+        "ml",
+        "kn",
+        "pa"
+      ],
+      "strengthScripts": [
+        "Beng",
+        "Gujr",
+        "Telu",
+        "devanagari",
+        "Mlym",
+        "Knda",
+        "Guru"
+      ]
+    },
+    {
+      "atlasSummary": "Local Tibetan print and manuscript specialist (Apache 2.0, sequential image-token parity on Apple silicon).",
+      "benchmarkRouteID": "bdrc-tibetan-ocr-mlx-bf16",
+      "downloadGB": 1.629281686,
+      "handwrittenNES": 0.0,
+      "id": "BDRC/tibetan-ocr",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 16,
+      "name": "BDRC Tibetan OCR",
+      "overallNES": 0.0,
+      "overlapCaveat": "Trained on BDRC/ALL-BDRC-alignments; strong Colab scores reflect same-publisher domain exposure. Mac MLX shim stopped at 1,024 tokens in 1p smoke without truth scoring.",
+      "peakGB": 4.0,
+      "precision": "BF16",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "scriptSpecialist",
+        "printed",
+        "handwriting"
+      ],
+      "runtimeKind": "mlx-standard",
+      "secondsPerPage": 13.0,
+      "strengthEras": [
+        "modern",
+        "19c",
+        "earlyModern",
+        "medieval"
+      ],
+      "strengthKinds": [
+        "printed",
+        "handwritten"
+      ],
+      "strengthLanguages": [
+        "bo"
+      ],
+      "strengthScripts": [
+        "Tibt"
+      ]
+    },
+    {
+      "atlasSummary": "Local Sinhala and Pali printed-book specialist (LightOnOCR 1B BF16 on MLX, Apache 2.0).",
+      "benchmarkRouteID": "sinhala-pali-lightonocr-1b-mlx-bf16",
+      "downloadGB": 2.022801487,
+      "handwrittenNES": 0.0,
+      "id": "pathnirvana/sinhala-pali-ocr-lightonocr-1b",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 16,
+      "name": "Sinhala-Pali LightOnOCR",
+      "overallNES": 0.0,
+      "overlapCaveat": "Trained on Sinhala-script Pali prints and Sri Lankan legislative acts; runs in native BF16 on Apple silicon with loop guard.",
+      "peakGB": 6.0,
+      "precision": "BF16",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "scriptSpecialist",
+        "printed"
+      ],
+      "runtimeKind": "mlx-standard",
+      "secondsPerPage": 23.0,
+      "strengthEras": [
+        "modern",
+        "19c"
+      ],
+      "strengthKinds": [
+        "printed"
+      ],
+      "strengthLanguages": [
+        "si",
+        "pi"
+      ],
+      "strengthScripts": [
+        "Sinh"
+      ]
+    },
+    {
+      "atlasSummary": "Local historical Korean and Hanja vertical-column specialist (dots.mocr, MIT + upstream terms).",
+      "benchmarkRouteID": "bandit-ocr-mlx-bf16",
+      "downloadGB": 6.094373644,
+      "handwrittenNES": 0.0,
+      "id": "dhchoi/bandit-ocr",
+      "licenseCategory": "MIT",
+      "minMemoryGB": 16,
+      "name": "Bandit Hanja OCR",
+      "overallNES": 0.0,
+      "overlapCaveat": "Trained on Joseon Sillok and AI Hub woodblock prints/manuscripts; best for vertical Hanja columns; modern Hangul prose scored lower.",
+      "peakGB": 8.0,
+      "precision": "BF16",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "historical",
+        "scriptSpecialist",
+        "printed"
+      ],
+      "runtimeKind": "mlx-standard",
+      "secondsPerPage": 24.0,
+      "strengthEras": [
+        "earlyModern",
+        "medieval"
+      ],
+      "strengthKinds": [
+        "printed",
+        "handwritten"
+      ],
+      "strengthLanguages": [
+        "ko",
+        "lzh"
+      ],
+      "strengthScripts": [
+        "korean",
+        "chinese"
+      ]
+    },
+    {
+      "atlasSummary": "Local German Kurrent handwriting specialist (Kraken 7 + BLLA CPU, CC BY-SA 4.0).",
+      "benchmarkRouteID": "kraken-mannheim-cpu",
+      "downloadGB": 0.016441777,
+      "handwrittenNES": 0.0,
+      "id": "zenodo/kraken-mannheim-german",
+      "licenseCategory": "CC BY-SA 4.0",
+      "minMemoryGB": 16,
+      "name": "Mannheim German Kurrent",
+      "overallNES": 0.0,
+      "overlapCaveat": "Transfer-verified on 16th-19th c. German Kurrent hands (72.6% NES on L6). No bench source in published training list.",
+      "peakGB": 4.5,
+      "precision": "CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "scriptSpecialist",
+        "handwriting"
+      ],
+      "runtimeKind": "kraken-cpu",
+      "secondsPerPage": 39.0,
+      "strengthEras": [
+        "earlyModern",
+        "19c"
+      ],
+      "strengthKinds": [
+        "handwritten"
+      ],
+      "strengthLanguages": [
+        "de"
+      ],
+      "strengthScripts": [
+        "kurrent"
+      ]
+    },
+    {
+      "atlasSummary": "Local medieval and early modern European manuscript specialist (Kraken 7 + BLLA CPU, CC BY 4.0).",
+      "benchmarkRouteID": "kraken-catmus-medieval-cpu",
+      "downloadGB": 0.016332989,
+      "handwrittenNES": 0.0,
+      "id": "zenodo/kraken-catmus-medieval",
+      "licenseCategory": "CC BY 4.0",
+      "minMemoryGB": 16,
+      "name": "CATMuS Medieval",
+      "overallNES": 0.0,
+      "overlapCaveat": "Transfer-verified on Iberian archival hands (65.6% NES on L5); lower on dense medieval Latin charters (38.7% NES on L7).",
+      "peakGB": 4.5,
+      "precision": "CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "historical",
+        "scriptSpecialist",
+        "handwriting"
+      ],
+      "runtimeKind": "kraken-cpu",
+      "secondsPerPage": 39.0,
+      "strengthEras": [
+        "medieval",
+        "earlyModern"
+      ],
+      "strengthKinds": [
+        "handwritten"
+      ],
+      "strengthLanguages": [
+        "la",
+        "fr",
+        "fro",
+        "es",
+        "pt",
+        "it",
+        "en",
+        "de"
+      ],
+      "strengthScripts": [
+        "latin"
+      ]
+    },
+    {
+      "atlasSummary": "Local 16th-21st c. European multilingual HTR specialist (Kraken 7 + BLLA CPU, CC BY 4.0).",
+      "benchmarkRouteID": "kraken-mccatmus-cpu",
+      "downloadGB": 0.016173802,
+      "handwrittenNES": 0.0,
+      "id": "zenodo/kraken-mccatmus",
+      "licenseCategory": "CC BY 4.0",
+      "minMemoryGB": 16,
+      "name": "McCATMuS",
+      "overallNES": 0.0,
+      "overlapCaveat": "Trained on 22 European historical datasets (16th-21st c.); exact overlap with specific archival collections is unknown.",
+      "peakGB": 4.5,
+      "precision": "CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "historical",
+        "scriptSpecialist",
+        "handwriting"
+      ],
+      "runtimeKind": "kraken-cpu",
+      "secondsPerPage": 39.0,
+      "strengthEras": [
+        "earlyModern",
+        "19c"
+      ],
+      "strengthKinds": [
+        "handwritten",
+        "printed"
+      ],
+      "strengthLanguages": [
+        "fr",
+        "frm",
+        "en",
+        "es",
+        "it",
+        "de",
+        "la"
+      ],
+      "strengthScripts": [
+        "latin"
+      ]
+    },
+    {
+      "atlasSummary": "Local 18th-century English archival handwriting specialist (Kraken 7 + BLLA CPU, Apache 2.0).",
+      "benchmarkRouteID": "kraken-revcity-cpu",
+      "downloadGB": 0.016156526,
+      "handwrittenNES": 0.0,
+      "id": "zenodo/kraken-revcity",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 16,
+      "name": "RevCity 18c English",
+      "overallNES": 0.0,
+      "overlapCaveat": "Trained on the Revolutionary City 18th-century English corpus (APS/HSP/LCP); same-source overlap applies to RevCity collections.",
+      "peakGB": 4.5,
+      "precision": "CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "historical",
+        "scriptSpecialist",
+        "handwriting"
+      ],
+      "runtimeKind": "kraken-cpu",
+      "secondsPerPage": 39.0,
+      "strengthEras": [
+        "earlyModern",
+        "19c"
+      ],
+      "strengthKinds": [
+        "handwritten"
+      ],
+      "strengthLanguages": [
+        "en"
+      ],
+      "strengthScripts": [
+        "latin"
+      ]
+    },
+    {
+      "atlasSummary": "Local 9th-12th c. Greek minuscule manuscript specialist (Kraken 7 + BLLA CPU, CC BY-SA 4.0).",
+      "benchmarkRouteID": "kraken-bbaw-greek-cpu",
+      "downloadGB": 0.020148129,
+      "handwrittenNES": 0.0,
+      "id": "zenodo/kraken-bbaw-greek",
+      "licenseCategory": "CC BY-SA 4.0",
+      "minMemoryGB": 16,
+      "name": "BBAW Greek Minuscule",
+      "overallNES": 0.0,
+      "overlapCaveat": "Trained on 9th-12th c. Greek minuscule manuscripts (unpublished training list); exact overlap with benchmark Greek sources is unknown.",
+      "peakGB": 4.5,
+      "precision": "CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "historical",
+        "scriptSpecialist",
+        "handwriting"
+      ],
+      "runtimeKind": "kraken-cpu",
+      "secondsPerPage": 39.0,
+      "strengthEras": [
+        "medieval",
+        "earlyModern"
+      ],
+      "strengthKinds": [
+        "handwritten"
+      ],
+      "strengthLanguages": [
+        "grc"
+      ],
+      "strengthScripts": [
+        "greek"
+      ]
+    },
+    {
+      "atlasSummary": "Local 19th-20th c. Arabic handwriting specialist (Kraken 7 + BLLA CPU, RTL, CC BY 4.0).",
+      "benchmarkRouteID": "kraken-muharaf-cpu",
+      "downloadGB": 0.020102158,
+      "handwrittenNES": 0.0,
+      "id": "zenodo/kraken-muharaf",
+      "licenseCategory": "CC BY 4.0",
+      "minMemoryGB": 16,
+      "name": "Muharaf Arabic",
+      "overallNES": 0.0,
+      "overlapCaveat": "Trained on the Muharaf Levantine Arabic handwriting corpus; source overlap applies to Muharaf collections.",
+      "peakGB": 4.5,
+      "precision": "CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "scriptSpecialist",
+        "handwriting"
+      ],
+      "runtimeKind": "kraken-cpu",
+      "secondsPerPage": 39.0,
+      "strengthEras": [
+        "19c",
+        "modern"
+      ],
+      "strengthKinds": [
+        "handwritten"
+      ],
+      "strengthLanguages": [
+        "ar"
+      ],
+      "strengthScripts": [
+        "arabic"
+      ]
+    },
+    {
+      "atlasSummary": "Local printed Persian book specialist (Kraken 7 + BLLA CPU, RTL, CC0 1.0).",
+      "benchmarkRouteID": "kraken-openiti-persian-cpu",
+      "downloadGB": 0.016280254,
+      "handwrittenNES": 0.0,
+      "id": "zenodo/kraken-openiti-persian",
+      "licenseCategory": "CC0 1.0",
+      "minMemoryGB": 16,
+      "name": "OpenITI Printed Persian",
+      "overallNES": 0.0,
+      "overlapCaveat": "Trained on OpenITI printed Persian books; transfer to degraded lithographs or Nasta'liq manuscripts is unverified.",
+      "peakGB": 4.5,
+      "precision": "CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "scriptSpecialist",
+        "printed"
+      ],
+      "runtimeKind": "kraken-cpu",
+      "secondsPerPage": 39.0,
+      "strengthEras": [
+        "19c",
+        "modern"
+      ],
+      "strengthKinds": [
+        "printed"
+      ],
+      "strengthLanguages": [
+        "fa"
+      ],
+      "strengthScripts": [
+        "persianOttomanUrdu"
+      ]
+    },
+    {
+      "atlasSummary": "Local printed Ottoman Turkish book specialist (Kraken 7 + BLLA CPU, RTL, CC0 1.0).",
+      "benchmarkRouteID": "kraken-openiti-ottoman-cpu",
+      "downloadGB": 0.016282182,
+      "handwrittenNES": 0.0,
+      "id": "zenodo/kraken-openiti-ottoman",
+      "licenseCategory": "CC0 1.0",
+      "minMemoryGB": 16,
+      "name": "OpenITI Printed Ottoman",
+      "overallNES": 0.0,
+      "overlapCaveat": "Trained on OpenITI printed Ottoman Turkish books; transfer to handwritten Ottoman rik'a is unverified.",
+      "peakGB": 4.5,
+      "precision": "CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "scriptSpecialist",
+        "printed"
+      ],
+      "runtimeKind": "kraken-cpu",
+      "secondsPerPage": 39.0,
+      "strengthEras": [
+        "19c",
+        "modern"
+      ],
+      "strengthKinds": [
+        "printed"
+      ],
+      "strengthLanguages": [
+        "ota",
+        "tr"
+      ],
+      "strengthScripts": [
+        "persianOttomanUrdu"
+      ]
+    },
+    {
+      "atlasSummary": "Local printed Eastern Syriac specialist with companion Syriac line segmenter (Kraken 7 CPU, RTL, CC BY 4.0).",
+      "benchmarkRouteID": "kraken-qoruyo-syriac-cpu",
+      "downloadGB": 0.021283521,
+      "handwrittenNES": 0.0,
+      "id": "zenodo/kraken-qoruyo-syriac",
+      "licenseCategory": "CC BY 4.0",
+      "minMemoryGB": 16,
+      "name": "Qoruyo Eastern Syriac",
+      "overallNES": 0.0,
+      "overlapCaveat": "Built for printed Eastern Syriac with companion Syriac segmenter; transfer to Western/Serto print or manuscripts is unverified.",
+      "peakGB": 4.5,
+      "precision": "CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "scriptSpecialist",
+        "printed"
+      ],
+      "runtimeKind": "kraken-cpu",
+      "secondsPerPage": 25.0,
+      "strengthEras": [
+        "earlyModern",
+        "19c",
+        "modern"
+      ],
+      "strengthKinds": [
+        "printed"
+      ],
+      "strengthLanguages": [
+        "syc"
+      ],
+      "strengthScripts": [
+        "Syrc"
+      ]
+    },
+    {
+      "atlasSummary": "Local medieval Hebrew & Judaeo-Arabic documentary Geniza specialist (Kraken 7 + BLLA CPU, RTL, CC BY-NC-SA 4.0).",
+      "benchmarkRouteID": "kraken-midrash-geniza-cpu",
+      "downloadGB": 0.023012191,
+      "handwrittenNES": 0.0,
+      "id": "zenodo/kraken-midrash-geniza",
+      "licenseCategory": "CC BY-NC-SA",
+      "minMemoryGB": 16,
+      "name": "MiDRASH Geniza 01",
+      "overallNES": 0.0,
+      "overlapCaveat": "Trained on Cairo Geniza medieval Hebrew and Judaeo-Arabic documentary hands; source overlap applies to Geniza collections. Non-commercial CC BY-NC-SA 4.0.",
+      "peakGB": 4.5,
+      "precision": "CPU",
+      "requiresNonCommercialClickThrough": true,
+      "roles": [
+        "historical",
+        "scriptSpecialist",
+        "handwriting"
+      ],
+      "runtimeKind": "kraken-cpu",
+      "secondsPerPage": 39.0,
+      "strengthEras": [
+        "medieval",
+        "earlyModern"
+      ],
+      "strengthKinds": [
+        "handwritten"
+      ],
+      "strengthLanguages": [
+        "he",
+        "ar"
+      ],
+      "strengthScripts": [
+        "hebrew"
+      ]
+    },
+    {
+      "atlasSummary": "Local medieval Hebrew bookhand specialist with logical RTL reconstruction (Kraken 7 + BLLA CPU, CC BY-SA 4.0).",
+      "benchmarkRouteID": "kraken-biblia-cpu",
+      "downloadGB": 0.016079359,
+      "handwrittenNES": 0.0,
+      "id": "zenodo/kraken-biblia",
+      "licenseCategory": "CC BY-SA 4.0",
+      "minMemoryGB": 16,
+      "name": "BiblIA Hebrew",
+      "overallNES": 0.0,
+      "overlapCaveat": "Trained on the BiblIA medieval Hebrew bookhand corpus (source overlap applies); visual-order lines are reversed to logical Unicode order.",
+      "peakGB": 4.5,
+      "precision": "CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "historical",
+        "scriptSpecialist",
+        "handwriting"
+      ],
+      "runtimeKind": "kraken-cpu",
+      "secondsPerPage": 39.0,
+      "strengthEras": [
+        "medieval",
+        "earlyModern"
+      ],
+      "strengthKinds": [
+        "handwritten"
+      ],
+      "strengthLanguages": [
+        "he"
+      ],
+      "strengthScripts": [
+        "hebrew"
+      ]
+    },
+    {
+      "atlasSummary": "Local 11th-16th c. Old Cyrillic and Church Slavonic manuscript specialist (Kraken 7 + BLLA CPU, CC BY 2.0).",
+      "benchmarkRouteID": "kraken-old-cyrillic-cpu",
+      "downloadGB": 0.016327306,
+      "handwrittenNES": 0.0,
+      "id": "zenodo/kraken-old-cyrillic",
+      "licenseCategory": "CC BY 2.0",
+      "minMemoryGB": 16,
+      "name": "Old Cyrillic Uncial",
+      "overallNES": 0.0,
+      "overlapCaveat": "Trained on Church Slavonic uncial and semi-uncial manuscripts (11th-16th c.); source overlap applies to named training codices.",
+      "peakGB": 4.5,
+      "precision": "CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "historical",
+        "scriptSpecialist",
+        "handwriting"
+      ],
+      "runtimeKind": "kraken-cpu",
+      "secondsPerPage": 39.0,
+      "strengthEras": [
+        "medieval",
+        "earlyModern"
+      ],
+      "strengthKinds": [
+        "handwritten"
+      ],
+      "strengthLanguages": [
+        "cu"
+      ],
+      "strengthScripts": [
+        "cyrillic"
+      ]
+    },
+    {
+      "atlasSummary": "Local 17th-18th c. Muscovite chancery cursive (skoropis) specialist (Kraken 7 + BLLA CPU, CC BY 4.0).",
+      "benchmarkRouteID": "kraken-skoropis-12-cpu",
+      "downloadGB": 0.016413854,
+      "handwrittenNES": 0.0,
+      "id": "zenodo/kraken-skoropis-12",
+      "licenseCategory": "CC BY 4.0",
+      "minMemoryGB": 16,
+      "name": "skoropis-12 Muscovite",
+      "overallNES": 0.0,
+      "overlapCaveat": "Specialized for 1620-1720 Russian chancery skoropis; transfer to modern Cyrillic print or later cursive is unverified.",
+      "peakGB": 4.5,
+      "precision": "CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "historical",
+        "scriptSpecialist",
+        "handwriting"
+      ],
+      "runtimeKind": "kraken-cpu",
+      "secondsPerPage": 39.0,
+      "strengthEras": [
+        "earlyModern"
+      ],
+      "strengthKinds": [
+        "handwritten"
+      ],
+      "strengthLanguages": [
+        "ru",
+        "cu"
+      ],
+      "strengthScripts": [
+        "cyrillic"
+      ]
+    },
+    {
+      "atlasSummary": "Local multilingual Kraken 7 CTC recognizer for historical Latin, Cyrillic, Greek, Arabic, and Hebrew (Zenodo 21788410, Kraken 7 + BLLA CPU, Apache 2.0).",
+      "benchmarkRouteID": "kraken-ppocrv6-medium-cpu",
+      "downloadGB": 0.063779644,
+      "handwrittenNES": 0.0,
+      "id": "zenodo/kraken-ppocrv6-medium",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 16,
+      "name": "PP-OCRv6 Medium (Kraken)",
+      "overallNES": 0.0,
+      "overlapCaveat": "Multilingual CTC recognizer (Zenodo 21788410) covering Latin, Cyrillic, Greek, Arabic, and Hebrew (0 Ethiopic pages; Ethiopic PP-OCRv6 is separate Zenodo 22757232). Training list includes Koenigsfelden, German Kurrent, OCR-D, EPARCHOS, and Muharaf.",
+      "peakGB": 5.0,
+      "precision": "CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "historical",
+        "scriptSpecialist",
+        "printed",
+        "handwriting"
+      ],
+      "runtimeKind": "kraken-cpu",
+      "secondsPerPage": 140.3,
+      "strengthEras": [
+        "medieval",
+        "earlyModern",
+        "19c",
+        "modern"
+      ],
+      "strengthKinds": [
+        "printed",
+        "handwritten"
+      ],
+      "strengthLanguages": [
+        "en",
+        "de",
+        "fr",
+        "la",
+        "ru",
+        "grc",
+        "ar",
+        "he"
+      ],
+      "strengthScripts": [
+        "latin",
+        "cyrillic",
+        "greek",
+        "arabic",
+        "hebrew"
+      ]
+    },
+    {
+      "atlasSummary": "Local Urdu Nastaliq print and lithograph specialist via supervised llama.cpp Q8_0 GGUF + mmproj (logical RTL, Apache 2.0).",
+      "benchmarkRouteID": "urdu-nastaliq-ocr-qwen3vl-2b-gguf-q8",
+      "downloadGB": 2.653822528,
+      "handwrittenNES": 0.0,
+      "id": "OmgItsAmmer/urdu-nastaliq-ocr-qwen3vl-2b-GGUF",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 16,
+      "name": "Urdu Nastaliq OCR 2B",
+      "overallNES": 0.0,
+      "overlapCaveat": "Trained on Rekhta, UNB, UrduDoc, PuristanLabs1/urdu-ocr-1M, qaari-0.1-ocr-urdu-news, and OUHD-L handwriting; check publication overlap. Pinned to Q8_0 GGUF + mmproj-f16 (Mac parity with the hosted adapter on historical Nastaliq print, logical RTL order).",
+      "peakGB": 4.2,
+      "precision": "Q8_0 GGUF",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "dedicatedScript",
+        "scriptSpecialist",
+        "printed"
+      ],
+      "runtimeKind": "llama-gguf",
+      "scoreBasis": "scriptBenchmark",
+      "secondsPerPage": 34.0,
+      "strengthEras": [
+        "modern",
+        "19c",
+        "earlyModern"
+      ],
+      "strengthKinds": [
+        "printed"
+      ],
+      "strengthLanguages": [
+        "ur"
+      ],
+      "strengthScripts": [
+        "persianOttomanUrdu"
+      ]
+    },
+    {
+      "atlasSummary": "Local historical Japanese kuzushiji specialist via supervised ONNX Runtime (RTMDet-S + Honkoku FP16/INT8, vertical RTL order, CC BY-SA 4.0).",
+      "benchmarkRouteID": "honkoku-ocr-onnx",
+      "downloadGB": 0.289194196,
+      "handwrittenNES": 0.0,
+      "id": "yuta1984/honkoku-ocr",
+      "licenseCategory": "CC BY-SA 4.0",
+      "minMemoryGB": 16,
+      "name": "Honkoku Kuzushiji OCR",
+      "overallNES": 0.0,
+      "overlapCaveat": "A historical handwriting comparison may overlap the training collection. Check work-level overlap before treating its score as disjoint. Preserves vertical right-to-left column reading order.",
+      "peakGB": 2.6,
+      "precision": "ONNX",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "historical",
+        "scriptSpecialist",
+        "handwriting"
+      ],
+      "runtimeKind": "onnx",
+      "secondsPerPage": 62.1,
+      "strengthEras": [
+        "earlyModern",
+        "medieval"
+      ],
+      "strengthKinds": [
+        "handwritten",
+        "printed"
+      ],
+      "strengthLanguages": [
+        "ja"
+      ],
+      "strengthScripts": [
+        "japanese"
+      ]
+    },
+    {
+      "atlasSummary": "Opt-in Ge'ez / Ethiopic manuscript specialist via supervised Surya RecognitionPredictor (MPS float16 with CPU fallback, CC BY-NC-SA 4.0 click-through).",
+      "benchmarkRouteID": "surya-fidel-hhd-ethiopic-mps",
+      "downloadGB": 1.018029788,
+      "handwrittenNES": 0.0,
+      "id": "kiyam/surya-fidel-hhd-ethiopic",
+      "licenseCategory": "CC BY-NC-SA",
+      "minMemoryGB": 16,
+      "name": "Surya Fidel Ethiopic",
+      "overallNES": 0.0,
+      "overlapCaveat": "Non-commercial research use only (CC BY-NC-SA 4.0). Trained on OCR-Ethiopic/HHD-Ethiopic and upanzi/fidel-dataset. Whole-page Surya line detection scored ~19.7% Strict NES on three historical manuscript samples and can repeat stock phrases; opt-in diagnostic specialist.",
+      "peakGB": 4.6,
+      "precision": "PyTorch MPS",
+      "requiresNonCommercialClickThrough": true,
+      "roles": [
+        "historical",
+        "scriptSpecialist",
+        "handwriting"
+      ],
+      "runtimeKind": "onnx",
+      "secondsPerPage": 4.8,
+      "strengthEras": [
+        "medieval",
+        "earlyModern"
+      ],
+      "strengthKinds": [
+        "handwritten"
+      ],
+      "strengthLanguages": [
+        "gez",
+        "am"
+      ],
+      "strengthScripts": [
+        "Ethi"
+      ]
+    },
+    {
+      "atlasSummary": "Fast local vertical modern Japanese column control via supervised ONNX + PyTorch (vertical RTL column order, Apache 2.0).",
+      "benchmarkRouteID": "manga-ocr-vertical",
+      "downloadGB": 0.503250201,
+      "handwrittenNES": 0.0,
+      "id": "mayocream/manga-ocr",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 16,
+      "name": "manga-ocr (Vertical JP)",
+      "overallNES": 0.0,
+      "overlapCaveat": "Vertical modern Japanese column control (RTMDet-S vertical RTL line detector + ViT-BERT line recognizer). Not suited for cursive kuzushiji (use Honkoku Kuzushiji OCR) or dense multi-tier archival spreads.",
+      "peakGB": 2.6,
+      "precision": "ONNX + PyTorch",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "scriptSpecialist",
+        "printed"
+      ],
+      "runtimeKind": "onnx",
+      "secondsPerPage": 2.4,
+      "strengthEras": [
+        "modern",
+        "19c"
+      ],
+      "strengthKinds": [
+        "printed"
+      ],
+      "strengthLanguages": [
+        "ja"
+      ],
+      "strengthScripts": [
+        "japanese"
+      ]
+    },
+    {
+      "atlasSummary": "Opt-in Armenian print specialist via supervised offline Tesseract CPU (column-ordered, 8 GB+ Macs, CC BY-NC 4.0 click-through).",
+      "benchmarkRouteID": "tesseract-calfa-hye-cpu",
+      "downloadGB": 0.003546877,
+      "handwrittenNES": 0.0,
+      "id": "calfa-ai/hye-tesseract",
+      "licenseCategory": "CC BY-NC",
+      "minMemoryGB": 8,
+      "name": "Calfa Armenian OCR",
+      "overallNES": 0.0,
+      "overlapCaveat": "Non-commercial research use only (CC BY-NC 4.0). Pinned hye-calfa-n.traineddata for printed Armenian books and newspapers (29.1% Strict NES, 64.3% word F1 on four-page historical newspaper sample); manuscript transfer is unverified.",
+      "peakGB": 0.4,
+      "precision": "Tesseract CPU",
+      "requiresNonCommercialClickThrough": true,
+      "roles": [
+        "scriptSpecialist",
+        "printed"
+      ],
+      "runtimeKind": "tesseract",
+      "secondsPerPage": 24.4,
+      "strengthEras": [
+        "modern",
+        "19c",
+        "earlyModern"
+      ],
+      "strengthKinds": [
+        "printed",
+        "newspapers"
+      ],
+      "strengthLanguages": [
+        "hy"
+      ],
+      "strengthScripts": [
+        "Armn"
+      ]
+    },
+    {
+      "atlasSummary": "Fast offline Hebrew print recognizer via supervised Tesseract CPU (RTL column-ordered, 8 GB+ Macs, Apache 2.0).",
+      "benchmarkRouteID": "tesseract-heb-cpu",
+      "downloadGB": 0.003704077,
+      "handwrittenNES": 0.0,
+      "id": "tesseract/tessdata-best-heb",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 8,
+      "name": "Tesseract Hebrew Print",
+      "overallNES": 0.0,
+      "overlapCaveat": "Offline CPU Hebrew print recognizer (tessdata_best heb.traineddata, 90.5% NES and 2.7 s/page on a historical print sample). Print-only; use Kraken BiblIA/MiDRASH or VLMs for medieval Hebrew handwriting.",
+      "peakGB": 0.4,
+      "precision": "Tesseract CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "scriptSpecialist",
+        "printed"
+      ],
+      "runtimeKind": "tesseract",
+      "scoreBasis": "scriptBenchmark",
+      "secondsPerPage": 2.7,
+      "strengthEras": [
+        "modern",
+        "19c",
+        "earlyModern"
+      ],
+      "strengthKinds": [
+        "printed",
+        "newspapers"
+      ],
+      "strengthLanguages": [
+        "he"
+      ],
+      "strengthScripts": [
+        "hebrew"
+      ]
+    },
+    {
+      "atlasSummary": "Fast offline Western & historical Yiddish print recognizer via supervised Tesseract CPU (RTL column-ordered, 8 GB+ Macs, Apache 2.0).",
+      "benchmarkRouteID": "tesseract-yid-cpu",
+      "downloadGB": 0.003278995,
+      "handwrittenNES": 0.0,
+      "id": "tesseract/tessdata-best-yid",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 8,
+      "name": "Tesseract Yiddish Print",
+      "overallNES": 0.0,
+      "overlapCaveat": "Offline CPU Western & historical Yiddish print recognizer (tessdata_best yid.traineddata, 60.1% NES and 3.5 s/page on a historical print sample). Print-only.",
+      "peakGB": 0.4,
+      "precision": "Tesseract CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "scriptSpecialist",
+        "printed"
+      ],
+      "runtimeKind": "tesseract",
+      "scoreBasis": "scriptBenchmark",
+      "secondsPerPage": 3.5,
+      "strengthEras": [
+        "modern",
+        "19c",
+        "earlyModern"
+      ],
+      "strengthKinds": [
+        "printed",
+        "newspapers"
+      ],
+      "strengthLanguages": [
+        "yi"
+      ],
+      "strengthScripts": [
+        "hebrew"
+      ]
+    },
+    {
+      "atlasSummary": "Offline Javanese script print control via supervised Tesseract CPU (jav1 line-crop mode, original-script verified, 8 GB+ Macs, Apache 2.0).",
+      "benchmarkRouteID": "tesseract-jav1-cpu",
+      "downloadGB": 0.004819028,
+      "handwrittenNES": 0.0,
+      "id": "tesseract/tessdata-jav-java-jav1",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 8,
+      "name": "Tesseract Javanese (jav1)",
+      "overallNES": 0.0,
+      "overlapCaveat": "Font-based Javanese script print control (Shreeshrii/tessdata_jav_java jav1.traineddata) verified to emit original Javanese Unicode (U+A980-A9DF; 17.2% Strict NES, 44.1% word F1, 94.7% script purity on four-page sample). Line-crop mode; not for palm-leaf manuscripts.",
+      "peakGB": 0.4,
+      "precision": "Tesseract CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "dedicatedScript",
+        "scriptSpecialist",
+        "printed"
+      ],
+      "runtimeKind": "tesseract",
+      "scoreBasis": "scriptBenchmark",
+      "secondsPerPage": 2.5,
+      "strengthEras": [
+        "modern",
+        "19c",
+        "earlyModern"
+      ],
+      "strengthKinds": [
+        "printed"
+      ],
+      "strengthLanguages": [
+        "jv"
+      ],
+      "strengthScripts": [
+        "Java"
+      ]
+    },
+    {
+      "atlasSummary": "Offline Indonesian newspaper column and print control via supervised Tesseract CPU (8 GB+ Macs, Apache 2.0).",
+      "benchmarkRouteID": "tesseract-ind-cpu",
+      "downloadGB": 0.008253606,
+      "handwrittenNES": 0.0,
+      "id": "tesseract/tessdata-best-ind",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 8,
+      "name": "Tesseract Indonesian Columns",
+      "overallNES": 0.0,
+      "overlapCaveat": "Offline CPU Indonesian/Malay print and newspaper column control (tessdata_best ind.traineddata; 4.1% Strict NES, 63.4% word F1 on four-page broadsheet sample — column-order errors depress NES; runs on 8 GB+ Macs).",
+      "peakGB": 0.5,
+      "precision": "Tesseract CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "newspapers",
+        "scriptSpecialist",
+        "printed"
+      ],
+      "runtimeKind": "tesseract",
+      "secondsPerPage": 43.7,
+      "strengthEras": [
+        "modern",
+        "19c"
+      ],
+      "strengthKinds": [
+        "newspapers",
+        "clippings",
+        "printed"
+      ],
+      "strengthLanguages": [
+        "id",
+        "ms"
+      ],
+      "strengthScripts": [
+        "latin"
+      ]
+    },
+    {
+      "atlasSummary": "Offline Latin-script newspaper column control without dictionary substitution via supervised Tesseract CPU (8 GB+ Macs, Apache 2.0).",
+      "benchmarkRouteID": "tesseract-latin-cpu",
+      "downloadGB": 0.101402885,
+      "handwrittenNES": 0.0,
+      "id": "tesseract/tessdata-best-latin",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 8,
+      "name": "Tesseract Latin Columns",
+      "overallNES": 0.0,
+      "overlapCaveat": "Offline CPU Latin-script newspaper column control (tessdata_best script/Latin.traineddata) with English/system dictionary substitution disabled (load_system_dawg=0, load_freq_dawg=0) for non-English Latin newspapers (e.g. isiXhosa L17) and 8 GB+ Macs.",
+      "peakGB": 0.6,
+      "precision": "Tesseract CPU",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "newspapers",
+        "newspaperColumnControl",
+        "scriptSpecialist"
+      ],
+      "runtimeKind": "tesseract",
+      "secondsPerPage": 10.8,
+      "strengthEras": [
+        "modern",
+        "19c",
+        "earlyModern"
+      ],
+      "strengthKinds": [
+        "newspapers",
+        "clippings"
+      ],
+      "strengthLanguages": [
+        "xh",
+        "zu",
+        "af",
+        "sw",
+        "id",
+        "en",
+        "fr",
+        "de",
+        "es",
+        "pt",
+        "nl",
+        "it",
+        "la"
+      ],
+      "strengthScripts": [
+        "latin"
+      ]
+    },
+    {
+      "atlasSummary": "Fast 114 MB multilingual CPU print, handwriting, reading-order, and table geometry pack with script.onnx pre-pass classifier (8 GB+ Macs, Modified OpenRAIL-M).",
+      "benchmarkRouteID": "indra-ocr-1.2-cpu",
+      "downloadGB": 0.11438776,
+      "handwrittenNES": 0.0,
+      "id": "datalab-to/indra-ocr",
+      "licenseCategory": "Modified OpenRAIL-M",
+      "minMemoryGB": 8,
+      "name": "Indra OCR 1.2 (Full CPU)",
+      "overallNES": 84.76,
+      "overlapCaveat": "Opt-in user-initiated direct download (never bundled) under Modified OpenRAIL-M terms. Measured 84.76% NES / 0.239 s median on the Mac benchmark (69.49% on 12-page difficult pilot), 688 MiB peak RSS on a Mac CPU. Includes script.onnx (base/cjk/rtl/world), hw.onnx, orient.onnx, tsr_split/tsr_rel table graphs, and math/formula graphs; script-specific and historical handwriting transfer thresholds vary by stratum.",
+      "peakGB": 0.8,
+      "precision": "ONNX CPU",
+      "requiresNonCommercialClickThrough": true,
+      "roles": [
+        "compact",
+        "multilingual",
+        "nonLatin",
+        "printed",
+        "handwriting",
+        "formula",
+        "scriptRouter",
+        "structuredLayout",
+        "tableExtraction"
+      ],
+      "runtimeKind": "indra-cpu",
+      "scoreBasis": "96-page-benchmark",
+      "secondsPerPage": 0.24,
+      "strengthEras": [
+        "modern",
+        "19c"
+      ],
+      "strengthKinds": [
+        "printed",
+        "typewritten",
+        "handwritten",
+        "newspapers",
+        "forms"
+      ],
+      "strengthLanguages": [
+        "en",
+        "de",
+        "fr",
+        "es",
+        "it",
+        "pt",
+        "nl",
+        "pl",
+        "cs",
+        "ru",
+        "uk",
+        "el",
+        "zh",
+        "ja",
+        "ko",
+        "ar",
+        "he",
+        "fa",
+        "ur",
+        "hi",
+        "bn",
+        "gu",
+        "ta",
+        "te",
+        "kn",
+        "th",
+        "vi"
+      ],
+      "strengthScripts": [
+        "latin",
+        "cyrillic",
+        "greek",
+        "chinese",
+        "japanese",
+        "korean",
+        "arabic",
+        "hebrew",
+        "persianOttomanUrdu",
+        "devanagari",
+        "Beng",
+        "Gujr",
+        "Taml",
+        "Telu",
+        "Knda",
+        "Thai"
+      ]
+    },
+    {
+      "atlasSummary": "Opt-in MLX structured table (rowspan/colspan), layout, and formula specialist via DocLang converter (16 GB+ Macs, Apache 2.0).",
+      "benchmarkRouteID": "granite-docling-v2-2b-mlx",
+      "downloadGB": 2.792138109,
+      "handwrittenNES": 0.0,
+      "id": "ibm-granite/granite-docling-v2-2b-mlx",
+      "licenseCategory": "Apache 2.0",
+      "minMemoryGB": 16,
+      "name": "Granite Docling V2 2B",
+      "overallNES": 0.0,
+      "overlapCaveat": "Opt-in structured document, table (rowspan/colspan), and formula specialist via DocLang on 16 GB+ Macs (2.79 GB download, ~4.5 GiB MLX peak, 82.89% NES on 12-page difficult pilot). Falls back automatically to whole-page OCR if structure validation fails or non-Latin scripts are out of domain.",
+      "peakGB": 4.5,
+      "precision": "8-bit MLX",
+      "requiresNonCommercialClickThrough": false,
+      "roles": [
+        "structuredLayout",
+        "tableExtraction",
+        "formula"
+      ],
+      "runtimeKind": "mlx-compact",
+      "secondsPerPage": 13.84,
+      "strengthEras": [
+        "modern",
+        "19c"
+      ],
+      "strengthKinds": [
+        "printed",
+        "typewritten",
+        "forms"
+      ],
+      "strengthLanguages": [
+        "en",
+        "de",
+        "fr",
+        "es",
+        "it",
+        "pt",
+        "nl"
+      ],
+      "strengthScripts": [
+        "latin"
+      ]
+    }
+  ],
+  "readQualityCutoffs": {
+    "newspaperRegionCut": 0.45,
+    "newspaperWholeCut": 0.2,
+    "routeCuts": {
+      "gemini3.1-flash-lite": 0.6978,
+      "gemini3.5-flash": 0.6847,
+      "gemini3.7-flash": 0.9764,
+      "gpt5.4-mini": 0.6721,
+      "lightonocr-3-4b-mlx8": 0.6481,
+      "qwen3-vl-235b": 0.7106,
+      "qwen3-vl-8b-mlx4": 0.7013,
+      "qwen3.5-9b": 0.6979,
+      "qwen3.5-9b-mlx4": 0.6754
+    },
+    "visionFlagBelow": 0.9815
+  },
+  "readingMeasurements": [
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "mac",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 60.58
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 60.66
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 83.76,
+          "value": 83.76
+        },
+        "printed": {
+          "n": 28,
+          "value": 80.75
+        },
+        "public": {
+          "L5": [
+            41.06,
+            41.06,
+            "80/80"
+          ],
+          "L6": [
+            26.5,
+            26.5,
+            "80/80"
+          ],
+          "L7": [
+            14.31,
+            17.61,
+            "65/80"
+          ],
+          "L8": [
+            75.34,
+            75.34,
+            "80/80"
+          ],
+          "all": [
+            39.3,
+            41.23,
+            "305/320"
+          ]
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 92.31
+        }
+      },
+      "id": "apple-vision",
+      "time": {
+        "per_unit_s": 0.19
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "mac",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 89.91
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 90.1
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 89.78,
+          "value": 89.78
+        },
+        "printed": {
+          "n": 28,
+          "value": 89.76
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 90.95
+        }
+      },
+      "id": "lightonocr-3-4b-mlx8",
+      "time": {
+        "per_unit_s": 23.5
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "mac",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 88.06
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 88.22
+        },
+        "overall": {
+          "failures": {
+            "empty": 1,
+            "model": 1
+          },
+          "n": "94/95",
+          "strict": 92.51,
+          "value": 93.49
+        },
+        "printed": {
+          "n": 28,
+          "value": 94.38
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 93.43
+        }
+      },
+      "id": "qwen3.5-9b-mlx4",
+      "time": {
+        "per_unit_s": 33.73
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "mac",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 89.24
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 89.4
+        },
+        "overall": {
+          "failures": {
+            "cap": 3,
+            "empty": 1,
+            "model": 4
+          },
+          "n": "91/95",
+          "strict": 89.19,
+          "value": 93.11
+        },
+        "printed": {
+          "n": 28,
+          "value": 89.76
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 91.71
+        }
+      },
+      "id": "qwen3-vl-8b-mlx4",
+      "time": {
+        "per_unit_s": 35.09
+      }
+    },
+    {
+      "appRoute": "apple vision|apple-fm-27",
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "mac",
+      "figures": {
+        "handwritten": {
+          "n": 16,
+          "value": 54.87
+        },
+        "overall": {
+          "failures": {
+            "cap": 33
+          },
+          "n": "63/96",
+          "strict": 42.7,
+          "value": 65.1
+        },
+        "printed": {
+          "n": 28,
+          "value": 29.17
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 46.14
+        }
+      },
+      "id": "apple-fm-27",
+      "time": {
+        "per_unit_s": 3.97
+      }
+    },
+    {
+      "appRoute": "apple vision|indra-tiny",
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "mac",
+      "figures": {
+        "handwritten": {
+          "n": 16,
+          "value": 40.28
+        },
+        "overall": {
+          "n": "96/96",
+          "strict": 78.43,
+          "value": 78.43
+        },
+        "printed": {
+          "n": 28,
+          "value": 81.45
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 90.24
+        }
+      },
+      "id": "indra-tiny",
+      "time": {
+        "per_unit_s": 0.149
+      }
+    },
+    {
+      "appRoute": "openrouter|qwen/qwen3.6-27b",
+      "cost": {
+        "usd_1000_list": 1.94
+      },
+      "family": "cloud",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 92.61
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 92.79
+        },
+        "overall": {
+          "failures": {
+            "transport": 1
+          },
+          "n": "94/95",
+          "strict": 93.88,
+          "value": 94.88
+        },
+        "printed": {
+          "n": 28,
+          "value": 92.83
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 95.65
+        }
+      },
+      "id": "qwen3.6-27b",
+      "time": {
+        "per_unit_s": 21.88
+      }
+    },
+    {
+      "appRoute": "openrouter|qwen/qwen3-vl-235b-a22b-instruct",
+      "cost": {
+        "usd_1000_list": 1.22
+      },
+      "family": "cloud",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 91.59
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 91.7
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 93.48,
+          "value": 93.48
+        },
+        "printed": {
+          "n": 28,
+          "value": 91.34
+        },
+        "public": {
+          "L5": [
+            54.09,
+            62.72,
+            "69/80"
+          ],
+          "L6": [
+            47.72,
+            56.98,
+            "67/80"
+          ],
+          "L7": [
+            42.53,
+            51.55,
+            "66/80"
+          ],
+          "L8": [
+            86.7,
+            87.8,
+            "79/80"
+          ],
+          "N1": [
+            44.83,
+            56.04,
+            "32/40"
+          ],
+          "N3": [
+            47.89,
+            51.77,
+            "37/40"
+          ],
+          "N4": [
+            12.32,
+            32.85,
+            "15/40"
+          ],
+          "all": [
+            51.56,
+            62.15,
+            "365/440"
+          ]
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 96.1
+        }
+      },
+      "id": "qwen3-vl-235b",
+      "time": {
+        "per_unit_s": 19.52
+      }
+    },
+    {
+      "appRoute": "openrouter|qwen/qwen3.8-flash",
+      "cost": {
+        "usd_1000_list": 0.6
+      },
+      "family": "cloud",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 91.25
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 91.35
+        },
+        "overall": {
+          "failures": {
+            "model": 3,
+            "refusal": 3
+          },
+          "n": "92/95",
+          "strict": 91.62,
+          "value": 94.61
+        },
+        "printed": {
+          "n": 28,
+          "value": 89.35
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 93.54
+        }
+      },
+      "id": "qwen3.8-flash",
+      "time": {
+        "per_unit_s": 10.15
+      }
+    },
+    {
+      "appRoute": "gemini|gemini-3.5-flash-lite",
+      "cost": {
+        "usd_1000_batch": 0.79,
+        "usd_1000_list": 1.57
+      },
+      "family": "cloud",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 91.96
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 91.98
+        },
+        "overall": {
+          "failures": {
+            "model": 2,
+            "refusal": 2
+          },
+          "n": "93/95",
+          "strict": 92.65,
+          "value": 94.64
+        },
+        "printed": {
+          "n": 28,
+          "value": 85.96
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 97.67
+        }
+      },
+      "id": "gemini3.5-flash-lite",
+      "time": {
+        "per_unit_s": 2.1
+      }
+    },
+    {
+      "appRoute": "gemini|gemini-3.1-flash-lite",
+      "cost": {
+        "usd_1000_batch": 0.58,
+        "usd_1000_list": 1.17
+      },
+      "family": "cloud",
+      "figures": {
+        "hands16": {
+          "failed": 1,
+          "n": 16,
+          "value": 86.55
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 86.71
+        },
+        "overall": {
+          "failures": {
+            "cap": 1,
+            "model": 3,
+            "refusal": 2
+          },
+          "n": "92/95",
+          "strict": 91.11,
+          "value": 94.08
+        },
+        "printed": {
+          "n": 28,
+          "value": 84.88
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 96.48
+        }
+      },
+      "id": "gemini3.1-flash-lite",
+      "time": {
+        "per_unit_s": 2.39
+      }
+    },
+    {
+      "appRoute": "openrouter|qwen/qwen3.5-9b",
+      "cost": {
+        "usd_1000_list": 0.25
+      },
+      "family": "cloud",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 91.0
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 91.11
+        },
+        "overall": {
+          "failures": {
+            "cap": 4,
+            "model": 4
+          },
+          "n": "91/95",
+          "strict": 88.95,
+          "value": 92.86
+        },
+        "printed": {
+          "n": 28,
+          "value": 87.69
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 89.74
+        }
+      },
+      "id": "qwen3.5-9b",
+      "time": null
+    },
+    {
+      "appRoute": "gemini|gemini-3.8-flash",
+      "cost": {
+        "usd_1000_batch": 1.61,
+        "usd_1000_list": 3.22
+      },
+      "family": "cloud",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 95.81
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 95.81
+        },
+        "overall": {
+          "failures": {
+            "model": 2,
+            "refusal": 2
+          },
+          "n": "93/95",
+          "strict": 94.73,
+          "value": 96.76
+        },
+        "printed": {
+          "n": 28,
+          "value": 87.97
+        },
+        "public": {
+          "L5": [
+            63.17,
+            63.97,
+            "79/80"
+          ],
+          "L6": [
+            72.87,
+            85.73,
+            "68/80"
+          ],
+          "L7": [
+            57.95,
+            59.44,
+            "78/80"
+          ],
+          "L8": [
+            87.78,
+            90.03,
+            "78/80"
+          ],
+          "N1": [
+            74.66,
+            80.71,
+            "37/40"
+          ],
+          "N3": [
+            88.79,
+            91.06,
+            "39/40"
+          ],
+          "N4": [
+            46.14,
+            46.14,
+            "40/40"
+          ],
+          "all": [
+            70.28,
+            73.81,
+            "419/440"
+          ]
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 98.85
+        }
+      },
+      "id": "gemini3.8-flash",
+      "time": {
+        "per_unit_s": 3.53
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 3.89
+      },
+      "family": "cloud",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 95.05
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 95.0
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 97.29,
+          "value": 97.29
+        },
+        "printed": {
+          "n": 28,
+          "value": 96.61
+        },
+        "public": {
+          "L1": [
+            91.22,
+            91.22,
+            "80/80"
+          ],
+          "L2": [
+            80.24,
+            80.24,
+            "80/80"
+          ],
+          "L3": [
+            95.92,
+            95.92,
+            "80/80"
+          ],
+          "L4": [
+            83.22,
+            83.22,
+            "80/80"
+          ],
+          "L5": [
+            64.34,
+            64.34,
+            "80/80"
+          ],
+          "L6": [
+            81.87,
+            86.17,
+            "76/80"
+          ],
+          "L7": [
+            58.48,
+            58.48,
+            "80/80"
+          ],
+          "L8": [
+            89.83,
+            89.83,
+            "80/80"
+          ],
+          "L9": [
+            96.81,
+            96.81,
+            "15/15"
+          ],
+          "N1": [
+            78.25,
+            80.26,
+            "39/40"
+          ],
+          "N2": [
+            24.01,
+            32.01,
+            "30/40"
+          ],
+          "N3": [
+            89.62,
+            91.92,
+            "39/40"
+          ],
+          "N4": [
+            48.65,
+            48.65,
+            "40/40"
+          ],
+          "N5": [
+            84.0,
+            84.0,
+            "40/40"
+          ],
+          "N6": [
+            68.93,
+            68.93,
+            "40/40"
+          ],
+          "all": [
+            76.87,
+            78.27,
+            "879/895"
+          ]
+        },
+        "public_L1-L3": {
+          "n": 240,
+          "value": 89.13
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 98.87
+        }
+      },
+      "id": "gemini3.7-flash-gw",
+      "time": {
+        "per_unit_s": 9.43
+      }
+    },
+    {
+      "appRoute": "gemini|gemini-3.1-pro",
+      "cost": {
+        "usd_1000_batch": 10.96,
+        "usd_1000_list": 21.92
+      },
+      "family": "cloud",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 93.98
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 94.15
+        },
+        "overall": {
+          "failures": {
+            "model": 2,
+            "refusal": 2
+          },
+          "n": "93/95",
+          "strict": 94.48,
+          "value": 96.51
+        },
+        "printed": {
+          "n": 28,
+          "value": 87.76
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 98.85
+        }
+      },
+      "id": "gemini3.1-pro",
+      "time": {
+        "per_unit_s": 14.15
+      }
+    },
+    {
+      "appRoute": "gemini|gemini-3.5-flash",
+      "cost": {
+        "usd_1000_batch": 3.12,
+        "usd_1000_list": 6.23
+      },
+      "family": "cloud",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 92.69
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 92.84
+        },
+        "overall": {
+          "failures": {
+            "model": 2,
+            "refusal": 2
+          },
+          "n": "93/95",
+          "strict": 94.05,
+          "value": 96.07
+        },
+        "printed": {
+          "n": 28,
+          "value": 89.94
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 97.41
+        }
+      },
+      "id": "gemini3.5-flash",
+      "time": {
+        "per_unit_s": 2.95
+      }
+    },
+    {
+      "appRoute": "openai|gpt-5.4-mini",
+      "cost": {
+        "usd_1000_batch": 2.78,
+        "usd_1000_list": 5.55
+      },
+      "family": "cloud",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 89.13
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 89.23
+        },
+        "overall": {
+          "failures": {
+            "model": 1,
+            "refusal": 1
+          },
+          "n": "94/95",
+          "strict": 94.32,
+          "value": 95.32
+        },
+        "printed": {
+          "n": 28,
+          "value": 94.78
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 95.61
+        }
+      },
+      "id": "gpt5.4-mini",
+      "time": {
+        "per_unit_s": 4.8
+      }
+    },
+    {
+      "appRoute": "mistral|mistral-ocr-latest",
+      "cost": {
+        "usd_1000_batch": 2.0,
+        "usd_1000_list": 4.0
+      },
+      "family": "cloud",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 89.1
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 89.25
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 92.49,
+          "value": 92.49
+        },
+        "printed": {
+          "n": 28,
+          "value": 89.43
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 95.8
+        }
+      },
+      "id": "mistral-ocr-4-1",
+      "time": null
+    },
+    {
+      "appRoute": "openrouter|qwen/qwen3-vl-8b-instruct",
+      "cost": {
+        "usd_1000_list": 1.49
+      },
+      "family": "cloud",
+      "figures": {
+        "hands16": {
+          "failed": 1,
+          "n": 16,
+          "value": 84.98
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 85.12
+        },
+        "overall": {
+          "failures": {
+            "cap": 2,
+            "model": 2
+          },
+          "n": "93/95",
+          "strict": 91.37,
+          "value": 93.34
+        },
+        "printed": {
+          "n": 28,
+          "value": 89.25
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 95.67
+        }
+      },
+      "id": "qwen3-vl-8b",
+      "time": null
+    },
+    {
+      "appRoute": "openrouter|qwen/qwen3-vl-30b-a3b-instruct",
+      "cost": {
+        "usd_1000_list": 0.98
+      },
+      "family": "cloud",
+      "figures": {
+        "hands16": {
+          "failed": 1,
+          "n": 16,
+          "value": 77.72
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 77.85
+        },
+        "overall": {
+          "failures": {
+            "cap": 2,
+            "model": 2
+          },
+          "n": "93/95",
+          "strict": 89.45,
+          "value": 91.37
+        },
+        "printed": {
+          "n": 28,
+          "value": 86.49
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 95.68
+        }
+      },
+      "id": "qwen3-vl-30b-a3b",
+      "time": null
+    },
+    {
+      "appRoute": "openrouter|qwen/qwen3.5-35b-a3b",
+      "cost": {
+        "usd_1000_list": 0.83
+      },
+      "family": "cloud",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 88.43
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 88.54
+        },
+        "overall": {
+          "failures": {
+            "cap": 2,
+            "model": 2
+          },
+          "n": "93/95",
+          "strict": 91.17,
+          "value": 93.13
+        },
+        "printed": {
+          "n": 28,
+          "value": 91.87
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 92.37
+        }
+      },
+      "id": "qwen3.5-35b-a3b",
+      "time": null
+    },
+    {
+      "appRoute": "openrouter|mistralai/mistral-medium-3-5",
+      "cost": {
+        "usd_1000_batch": 3.65,
+        "usd_1000_list": 7.29
+      },
+      "family": "cloud",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 85.06
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 85.21
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 91.43,
+          "value": 91.43
+        },
+        "printed": {
+          "n": 28,
+          "value": 89.39
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 94.78
+        }
+      },
+      "id": "mistral-medium3.5",
+      "time": null
+    },
+    {
+      "appRoute": "anthropic|claude-sonnet-5-5",
+      "cost": {
+        "api_equivalent_usd_1000": 17.79,
+        "usd_1000_list": 19.56
+      },
+      "family": "plan",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 92.5
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 92.62
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 95.96,
+          "value": 95.96
+        },
+        "printed": {
+          "n": 28,
+          "value": 94.27
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 98.69
+        }
+      },
+      "id": "claude-sonnet5.5",
+      "time": {
+        "per_unit_s": 10.0
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": null,
+      "family": "plan",
+      "figures": {
+        "handwritten": {
+          "n": 16,
+          "strict": 94.72,
+          "value": 94.72
+        },
+        "mixed": {
+          "n": 2,
+          "strict": 82.33,
+          "value": 82.33
+        },
+        "overall": {
+          "n": 95,
+          "strict": 95.69,
+          "value": 96.71
+        },
+        "printed": {
+          "n": 27,
+          "strict": 94.42,
+          "value": 94.42
+        },
+        "typewritten": {
+          "n": 50,
+          "strict": 97.23,
+          "value": 99.21
+        }
+      },
+      "id": "gpt-6.2-astra-chatgpt",
+      "time": {
+        "per_unit_s": 11.3995
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": null,
+      "family": "plan",
+      "figures": {
+        "hands16": {
+          "n": 16,
+          "strict": 95.42,
+          "value": 95.42
+        },
+        "handwritten": {
+          "n": 16,
+          "strict": 95.42,
+          "value": 95.42
+        },
+        "mixed": {
+          "n": 2,
+          "strict": 73.43,
+          "value": 73.43
+        },
+        "overall": {
+          "n": 96,
+          "strict": 96.26,
+          "value": 96.26
+        },
+        "printed": {
+          "n": 28,
+          "strict": 96.26,
+          "value": 96.26
+        },
+        "typewritten": {
+          "n": 50,
+          "strict": 97.45,
+          "value": 97.45
+        }
+      },
+      "id": "gemini4-hydrogen-app",
+      "time": {
+        "per_unit_s": 17.17
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": null,
+      "family": "plan",
+      "figures": {
+        "hands16": {
+          "n": 16,
+          "strict": 95.78,
+          "value": 95.78
+        },
+        "handwritten": {
+          "n": 16,
+          "strict": 95.78,
+          "value": 95.78
+        },
+        "mixed": {
+          "n": 2,
+          "strict": 71.33,
+          "value": 71.33
+        },
+        "overall": {
+          "n": 96,
+          "strict": 95.96,
+          "value": 95.96
+        },
+        "printed": {
+          "n": 28,
+          "strict": 95.24,
+          "value": 95.24
+        },
+        "typewritten": {
+          "n": 50,
+          "strict": 97.41,
+          "value": 97.41
+        }
+      },
+      "id": "gemini-helium-app",
+      "time": {
+        "per_unit_s": 17.11
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "openrouter_equivalent_usd_1000": 1.95,
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "handwritten": {
+          "n": 16,
+          "value": 93.38
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 94.88,
+          "value": 94.88
+        },
+        "printed": {
+          "n": 28,
+          "value": 92.96
+        },
+        "public": {
+          "L1": [
+            88.39,
+            88.39,
+            "80/80"
+          ],
+          "L2": [
+            73.54,
+            80.59,
+            "73/80"
+          ],
+          "L3": [
+            96.03,
+            96.03,
+            "80/80"
+          ],
+          "L4": [
+            69.29,
+            75.93,
+            "73/80"
+          ],
+          "L5": [
+            50.49,
+            65.15,
+            "62/80"
+          ],
+          "L6": [
+            46.25,
+            52.11,
+            "71/80"
+          ],
+          "L7": [
+            34.06,
+            40.67,
+            "67/80"
+          ],
+          "L8": [
+            86.19,
+            87.28,
+            "79/80"
+          ],
+          "L9": [
+            93.55,
+            93.55,
+            "15/15"
+          ],
+          "N1": [
+            43.63,
+            56.29,
+            "31/40"
+          ],
+          "N2": [
+            17.13,
+            24.47,
+            "28/40"
+          ],
+          "N3": [
+            41.43,
+            47.35,
+            "35/40"
+          ],
+          "N4": [
+            45.81,
+            67.86,
+            "27/40"
+          ],
+          "N5": [
+            80.67,
+            87.21,
+            "37/40"
+          ],
+          "N6": [
+            63.26,
+            63.26,
+            "40/40"
+          ],
+          "all": [
+            63.26,
+            70.95,
+            "798/895"
+          ]
+        },
+        "public_L1-L3": {
+          "n": 240,
+          "value": 85.99
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 97.31
+        }
+      },
+      "id": "qwen3.6-27b-cluster-a",
+      "time": {
+        "pages_per_hour_per_gpu_set": 1054.7
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "openrouter_equivalent_usd_1000": 2.1,
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 92.23
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 92.4
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 94.92,
+          "value": 94.92
+        },
+        "printed": {
+          "n": 28,
+          "value": 93.03
+        },
+        "public": {
+          "L1": [
+            86.25,
+            87.34,
+            "79/80"
+          ],
+          "L2": [
+            73.01,
+            81.12,
+            "72/80"
+          ],
+          "L3": [
+            95.77,
+            95.77,
+            "80/80"
+          ],
+          "L4": [
+            69.98,
+            75.66,
+            "74/80"
+          ],
+          "L5": [
+            53.94,
+            67.42,
+            "64/80"
+          ],
+          "L6": [
+            39.74,
+            53.88,
+            "59/80"
+          ],
+          "L7": [
+            31.89,
+            44.76,
+            "57/80"
+          ],
+          "L8": [
+            87.32,
+            88.43,
+            "79/80"
+          ],
+          "L9": [
+            95.84,
+            95.84,
+            "15/15"
+          ],
+          "N1": [
+            47.83,
+            57.98,
+            "33/40"
+          ],
+          "N2": [
+            14.83,
+            28.25,
+            "21/40"
+          ],
+          "N3": [
+            37.3,
+            49.74,
+            "30/40"
+          ],
+          "N4": [
+            36.91,
+            64.19,
+            "23/40"
+          ],
+          "N5": [
+            79.74,
+            83.94,
+            "38/40"
+          ],
+          "N6": [
+            63.02,
+            63.02,
+            "40/40"
+          ],
+          "all": [
+            62.18,
+            72.85,
+            "764/895"
+          ]
+        },
+        "public_L1-L3": {
+          "n": 240,
+          "value": 85.01
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 97.72
+        }
+      },
+      "id": "qwen3.5-27b-cluster-a",
+      "time": {
+        "pages_per_hour_per_gpu_set": 1025.6
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "openrouter_equivalent_usd_1000": 0.87,
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "handwritten": {
+          "n": 16,
+          "value": 89.98
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 94.05,
+          "value": 94.05
+        },
+        "printed": {
+          "n": 28,
+          "value": 93.29
+        },
+        "public": {
+          "L1": [
+            87.02,
+            89.26,
+            "78/80"
+          ],
+          "L2": [
+            76.37,
+            80.39,
+            "76/80"
+          ],
+          "L3": [
+            95.04,
+            96.25,
+            "79/80"
+          ],
+          "L4": [
+            67.12,
+            67.96,
+            "79/80"
+          ],
+          "L5": [
+            50.33,
+            62.91,
+            "64/80"
+          ],
+          "L6": [
+            46.24,
+            52.1,
+            "71/80"
+          ],
+          "L7": [
+            39.05,
+            45.94,
+            "68/80"
+          ],
+          "L8": [
+            87.74,
+            87.74,
+            "80/80"
+          ],
+          "L9": [
+            93.42,
+            93.42,
+            "15/15"
+          ],
+          "N1": [
+            53.96,
+            59.95,
+            "36/40"
+          ],
+          "N2": [
+            21.2,
+            25.7,
+            "33/40"
+          ],
+          "N3": [
+            39.46,
+            45.09,
+            "35/40"
+          ],
+          "N4": [
+            36.65,
+            56.39,
+            "26/40"
+          ],
+          "N5": [
+            82.12,
+            86.45,
+            "38/40"
+          ],
+          "N6": [
+            63.62,
+            63.62,
+            "40/40"
+          ],
+          "all": [
+            63.9,
+            69.92,
+            "818/895"
+          ]
+        },
+        "public_L1-L3": {
+          "n": 240,
+          "value": 86.15
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 96.55
+        }
+      },
+      "id": "qwen3.6-35b-a3b-cluster-a",
+      "time": {
+        "pages_per_hour_per_gpu_set": 3327.0
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 91.76
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 91.88
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 93.63,
+          "value": 93.63
+        },
+        "printed": {
+          "n": 28,
+          "value": 91.31
+        },
+        "public": {
+          "L1": [
+            92.14,
+            92.14,
+            "80/80"
+          ],
+          "L2": [
+            80.03,
+            82.08,
+            "78/80"
+          ],
+          "L3": [
+            95.74,
+            95.74,
+            "80/80"
+          ],
+          "L4": [
+            66.91,
+            66.91,
+            "80/80"
+          ],
+          "L5": [
+            57.61,
+            58.34,
+            "79/80"
+          ],
+          "L6": [
+            54.46,
+            57.32,
+            "76/80"
+          ],
+          "L7": [
+            25.45,
+            25.45,
+            "80/80"
+          ],
+          "L8": [
+            89.66,
+            89.66,
+            "80/80"
+          ],
+          "L9": [
+            86.18,
+            92.34,
+            "14/15"
+          ],
+          "N1": [
+            41.75,
+            43.95,
+            "38/40"
+          ],
+          "N2": [
+            11.56,
+            13.22,
+            "35/40"
+          ],
+          "N3": [
+            36.32,
+            38.23,
+            "38/40"
+          ],
+          "N4": [
+            33.0,
+            34.73,
+            "38/40"
+          ],
+          "N5": [
+            80.21,
+            84.43,
+            "38/40"
+          ],
+          "N6": [
+            78.26,
+            78.26,
+            "40/40"
+          ],
+          "all": [
+            64.24,
+            65.79,
+            "874/895"
+          ]
+        },
+        "public_L1-L3": {
+          "n": 240,
+          "value": 89.3
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 95.72
+        }
+      },
+      "id": "infinity-parser2-pro-cluster-b",
+      "time": {
+        "pages_per_hour_per_gpu_set": 1206.0
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 89.21
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 89.22
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 89.99,
+          "value": 89.99
+        },
+        "printed": {
+          "n": 28,
+          "value": 90.18
+        },
+        "public": {
+          "L1": [
+            87.77,
+            90.02,
+            "78/80"
+          ],
+          "L2": [
+            77.39,
+            80.4,
+            "77/80"
+          ],
+          "L3": [
+            93.49,
+            93.49,
+            "80/80"
+          ],
+          "L4": [
+            54.98,
+            54.98,
+            "80/80"
+          ],
+          "L5": [
+            58.9,
+            63.67,
+            "74/80"
+          ],
+          "L6": [
+            52.46,
+            55.96,
+            "75/80"
+          ],
+          "L7": [
+            40.25,
+            44.72,
+            "72/80"
+          ],
+          "L8": [
+            87.76,
+            87.76,
+            "80/80"
+          ],
+          "L9": [
+            92.48,
+            92.48,
+            "15/15"
+          ],
+          "N1": [
+            50.59,
+            63.23,
+            "32/40"
+          ],
+          "N2": [
+            8.91,
+            17.83,
+            "20/40"
+          ],
+          "N3": [
+            44.28,
+            50.61,
+            "35/40"
+          ],
+          "N4": [
+            24.24,
+            64.65,
+            "15/40"
+          ],
+          "N5": [
+            72.81,
+            78.71,
+            "37/40"
+          ],
+          "N6": [
+            65.43,
+            65.43,
+            "40/40"
+          ],
+          "all": [
+            62.88,
+            69.48,
+            "810/895"
+          ]
+        },
+        "public_L1-L3": {
+          "n": 240,
+          "value": 86.21
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 91.31
+        }
+      },
+      "id": "lightonocr3-4b-cluster-a",
+      "time": {
+        "pages_per_hour_per_gpu_set": 2628.7
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 80.22
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 80.35
+        },
+        "overall": {
+          "failures": {
+            "cap": 2,
+            "model": 2
+          },
+          "n": "93/95",
+          "strict": 88.56,
+          "value": 90.46
+        },
+        "printed": {
+          "n": 28,
+          "value": 84.52
+        },
+        "public": {
+          "L1": [
+            73.06,
+            75.91,
+            "77/80"
+          ],
+          "L2": [
+            60.91,
+            69.61,
+            "70/80"
+          ],
+          "L3": [
+            93.84,
+            93.84,
+            "80/80"
+          ],
+          "L4": [
+            41.1,
+            49.07,
+            "67/80"
+          ],
+          "L5": [
+            26.39,
+            50.27,
+            "42/80"
+          ],
+          "L6": [
+            28.36,
+            43.63,
+            "52/80"
+          ],
+          "L7": [
+            12.43,
+            17.45,
+            "57/80"
+          ],
+          "L8": [
+            79.14,
+            80.15,
+            "79/80"
+          ],
+          "L9": [
+            0.0,
+            null,
+            "0/15"
+          ],
+          "N1": [
+            34.63,
+            46.18,
+            "30/40"
+          ],
+          "N2": [
+            7.21,
+            13.73,
+            "21/40"
+          ],
+          "N3": [
+            11.89,
+            29.72,
+            "16/40"
+          ],
+          "N4": [
+            0.04,
+            0.11,
+            "14/40"
+          ],
+          "N5": [
+            56.47,
+            90.35,
+            "25/40"
+          ],
+          "N6": [
+            53.89,
+            55.27,
+            "39/40"
+          ],
+          "all": [
+            44.45,
+            59.47,
+            "669/895"
+          ]
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 93.78
+        }
+      },
+      "id": "paddleocr-vl1.6-cluster-b",
+      "time": {
+        "pages_per_hour_per_gpu_set": 12327.9
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 86.18
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 86.3
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 89.19,
+          "value": 89.19
+        },
+        "printed": {
+          "n": 28,
+          "value": 87.3
+        },
+        "public": {
+          "L1": [
+            85.33,
+            85.33,
+            "80/80"
+          ],
+          "L2": [
+            76.1,
+            76.1,
+            "80/80"
+          ],
+          "L3": [
+            93.11,
+            93.11,
+            "80/80"
+          ],
+          "L4": [
+            52.2,
+            52.2,
+            "80/80"
+          ],
+          "L5": [
+            58.13,
+            58.13,
+            "80/80"
+          ],
+          "L6": [
+            47.09,
+            47.09,
+            "80/80"
+          ],
+          "L7": [
+            43.93,
+            43.93,
+            "80/80"
+          ],
+          "L8": [
+            88.61,
+            88.61,
+            "80/80"
+          ],
+          "L9": [
+            95.17,
+            95.17,
+            "15/15"
+          ],
+          "N1": [
+            31.37,
+            31.37,
+            "40/40"
+          ],
+          "N2": [
+            27.06,
+            27.06,
+            "40/40"
+          ],
+          "N3": [
+            39.74,
+            39.74,
+            "40/40"
+          ],
+          "N4": [
+            11.12,
+            11.4,
+            "39/40"
+          ],
+          "N5": [
+            79.67,
+            79.67,
+            "40/40"
+          ],
+          "N6": [
+            78.67,
+            78.67,
+            "40/40"
+          ],
+          "all": [
+            62.23,
+            62.3,
+            "894/895"
+          ]
+        },
+        "public_L1-L3": {
+          "n": 240,
+          "value": 84.85
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 91.93
+        }
+      },
+      "id": "xiaomi-ocr-0-cluster-b",
+      "time": {
+        "pages_per_hour_per_gpu_set": 9322.5
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "openrouter_equivalent_usd_1000": 0.48,
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "handwritten": {
+          "n": 16,
+          "value": 91.07
+        },
+        "overall": {
+          "failures": {
+            "cap": 1,
+            "empty": 1,
+            "model": 2
+          },
+          "n": "93/95",
+          "strict": 93.24,
+          "value": 95.24
+        },
+        "printed": {
+          "n": 28,
+          "value": 91.09
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 95.75
+        }
+      },
+      "id": "qwen3.5-9b-cluster-b",
+      "time": {
+        "pages_per_hour_per_gpu_set": 3898.9
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 87.6
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 87.73
+        },
+        "overall": {
+          "failures": {
+            "cap": 2,
+            "model": 2
+          },
+          "n": "93/95",
+          "strict": 88.93,
+          "value": 90.84
+        },
+        "printed": {
+          "n": 28,
+          "value": 87.29
+        },
+        "public": {
+          "L1": [
+            83.23,
+            86.47,
+            "77/80"
+          ],
+          "L2": [
+            65.66,
+            79.59,
+            "66/80"
+          ],
+          "L3": [
+            94.34,
+            94.34,
+            "80/80"
+          ],
+          "L4": [
+            52.42,
+            66.56,
+            "63/80"
+          ],
+          "L5": [
+            62.78,
+            68.8,
+            "73/80"
+          ],
+          "L6": [
+            69.45,
+            72.15,
+            "77/80"
+          ],
+          "L7": [
+            53.85,
+            62.44,
+            "69/80"
+          ],
+          "L8": [
+            92.61,
+            93.79,
+            "79/80"
+          ],
+          "L9": [
+            40.19,
+            86.12,
+            "7/15"
+          ],
+          "N1": [
+            69.19,
+            83.87,
+            "33/40"
+          ],
+          "N2": [
+            3.27,
+            16.34,
+            "8/40"
+          ],
+          "N3": [
+            84.7,
+            84.7,
+            "40/40"
+          ],
+          "N4": [
+            57.88,
+            72.35,
+            "32/40"
+          ],
+          "N5": [
+            46.25,
+            80.43,
+            "23/40"
+          ],
+          "N6": [
+            91.97,
+            91.97,
+            "40/40"
+          ],
+          "all": [
+            67.8,
+            79.12,
+            "767/895"
+          ]
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 91.11
+        }
+      },
+      "id": "churro-3b-cluster-a",
+      "time": {
+        "pages_per_hour_per_gpu_set": 1251.0
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "openrouter_equivalent_usd_1000": 2.02,
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "handwritten": {
+          "n": 16,
+          "value": 89.92
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 94.2,
+          "value": 94.2
+        },
+        "printed": {
+          "n": 28,
+          "value": 93.01
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 96.6
+        }
+      },
+      "id": "qwen3.5-122b-a10b-cluster-a",
+      "time": {
+        "pages_per_hour_per_gpu_set": 729.4
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "openrouter_equivalent_usd_1000": 0.33,
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 91.32
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 91.45
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 94.34,
+          "value": 94.34
+        },
+        "printed": {
+          "n": 28,
+          "value": 92.69
+        },
+        "public": {
+          "L1": [
+            83.57,
+            83.57,
+            "80/80"
+          ],
+          "L2": [
+            72.47,
+            76.29,
+            "76/80"
+          ],
+          "L3": [
+            92.41,
+            94.78,
+            "78/80"
+          ],
+          "L4": [
+            64.97,
+            68.39,
+            "76/80"
+          ],
+          "L5": [
+            52.41,
+            60.76,
+            "69/80"
+          ],
+          "L6": [
+            39.84,
+            43.66,
+            "73/80"
+          ],
+          "L7": [
+            34.59,
+            41.93,
+            "66/80"
+          ],
+          "L8": [
+            85.35,
+            85.35,
+            "80/80"
+          ],
+          "L9": [
+            90.19,
+            90.19,
+            "15/15"
+          ],
+          "N1": [
+            46.58,
+            51.76,
+            "36/40"
+          ],
+          "N2": [
+            20.48,
+            24.1,
+            "34/40"
+          ],
+          "N3": [
+            34.07,
+            38.93,
+            "35/40"
+          ],
+          "N4": [
+            22.49,
+            52.93,
+            "17/40"
+          ],
+          "N5": [
+            82.29,
+            84.39,
+            "39/40"
+          ],
+          "N6": [
+            56.78,
+            56.78,
+            "40/40"
+          ],
+          "all": [
+            60.23,
+            66.23,
+            "814/895"
+          ]
+        },
+        "public_L1-L3": {
+          "n": 240,
+          "value": 82.82
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 96.9
+        }
+      },
+      "id": "ling3-flash-vl-cluster-a",
+      "time": {
+        "pages_per_hour_per_gpu_set": 76.6
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "openrouter_equivalent_usd_1000": 1.37,
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 89.84
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 89.98
+        },
+        "overall": {
+          "failures": {
+            "cap": 1,
+            "model": 1
+          },
+          "n": "94/95",
+          "strict": 92.09,
+          "value": 93.07
+        },
+        "printed": {
+          "n": 28,
+          "value": 89.22
+        },
+        "public": {
+          "L1": [
+            83.07,
+            86.31,
+            "77/80"
+          ],
+          "L2": [
+            65.1,
+            78.91,
+            "66/80"
+          ],
+          "L3": [
+            93.57,
+            94.75,
+            "79/80"
+          ],
+          "L4": [
+            53.37,
+            64.69,
+            "66/80"
+          ],
+          "L5": [
+            50.19,
+            66.92,
+            "60/80"
+          ],
+          "L6": [
+            19.98,
+            49.94,
+            "32/80"
+          ],
+          "L7": [
+            32.78,
+            50.43,
+            "52/80"
+          ],
+          "L8": [
+            85.95,
+            87.04,
+            "79/80"
+          ],
+          "L9": [
+            85.29,
+            85.29,
+            "15/15"
+          ],
+          "N1": [
+            25.31,
+            53.29,
+            "19/40"
+          ],
+          "N2": [
+            14.41,
+            24.02,
+            "24/40"
+          ],
+          "N3": [
+            5.94,
+            39.61,
+            "6/40"
+          ],
+          "N4": [
+            5.21,
+            26.05,
+            "8/40"
+          ],
+          "N5": [
+            78.35,
+            84.7,
+            "37/40"
+          ],
+          "N6": [
+            62.35,
+            63.94,
+            "39/40"
+          ],
+          "all": [
+            53.25,
+            72.33,
+            "659/895"
+          ]
+        },
+        "public_L1-L3": {
+          "n": 240,
+          "value": 80.58
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 95.49
+        }
+      },
+      "id": "qwen3-vl-8b-cluster-a",
+      "time": {
+        "pages_per_hour_per_gpu_set": 1105.5
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "openrouter_equivalent_usd_1000": 0.79,
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 90.14
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 90.24
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 93.87,
+          "value": 93.87
+        },
+        "printed": {
+          "n": 28,
+          "value": 92.24
+        },
+        "public": {
+          "L1": [
+            82.68,
+            85.91,
+            "77/80"
+          ],
+          "L2": [
+            73.23,
+            76.08,
+            "77/80"
+          ],
+          "L3": [
+            95.1,
+            96.31,
+            "79/80"
+          ],
+          "L4": [
+            58.36,
+            63.1,
+            "74/80"
+          ],
+          "L5": [
+            50.17,
+            59.9,
+            "67/80"
+          ],
+          "L6": [
+            28.39,
+            45.43,
+            "50/80"
+          ],
+          "L7": [
+            23.48,
+            46.96,
+            "40/80"
+          ],
+          "L8": [
+            82.81,
+            87.17,
+            "76/80"
+          ],
+          "L9": [
+            81.31,
+            93.82,
+            "13/15"
+          ],
+          "N1": [
+            23.44,
+            55.15,
+            "17/40"
+          ],
+          "N2": [
+            10.59,
+            21.18,
+            "20/40"
+          ],
+          "N3": [
+            39.31,
+            42.49,
+            "37/40"
+          ],
+          "N4": [
+            22.4,
+            52.71,
+            "17/40"
+          ],
+          "N5": [
+            81.27,
+            85.54,
+            "38/40"
+          ],
+          "N6": [
+            59.09,
+            59.09,
+            "40/40"
+          ],
+          "all": [
+            56.09,
+            69.53,
+            "722/895"
+          ]
+        },
+        "public_L1-L3": {
+          "n": 240,
+          "value": 83.67
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 96.73
+        }
+      },
+      "id": "qwen3.8-27b-cluster-b",
+      "time": {
+        "pages_per_hour_per_gpu_set": 2886.8
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "openrouter_equivalent_usd_1000": 0.78,
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "handwritten": {
+          "n": 16,
+          "value": 90.5
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 93.55,
+          "value": 93.55
+        },
+        "printed": {
+          "n": 28,
+          "value": 91.66
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 96.3
+        }
+      },
+      "id": "qwen3.8-27b-cluster-a",
+      "time": {
+        "pages_per_hour_per_gpu_set": 1063.2
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 85.78
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 85.94
+        },
+        "overall": {
+          "failures": {
+            "cap": 1,
+            "model": 1
+          },
+          "n": "94/95",
+          "strict": 90.88,
+          "value": 91.85
+        },
+        "printed": {
+          "n": 28,
+          "value": 89.57
+        },
+        "public": {
+          "L1": [
+            78.58,
+            79.58,
+            "79/80"
+          ],
+          "L2": [
+            72.7,
+            74.57,
+            "78/80"
+          ],
+          "L3": [
+            91.98,
+            91.98,
+            "80/80"
+          ],
+          "L4": [
+            59.69,
+            60.45,
+            "79/80"
+          ],
+          "L5": [
+            46.82,
+            60.41,
+            "62/80"
+          ],
+          "L6": [
+            23.13,
+            42.05,
+            "44/80"
+          ],
+          "L7": [
+            25.43,
+            29.48,
+            "69/80"
+          ],
+          "L8": [
+            88.3,
+            88.3,
+            "80/80"
+          ],
+          "L9": [
+            29.19,
+            72.96,
+            "6/15"
+          ],
+          "N1": [
+            1.55,
+            10.3,
+            "6/40"
+          ],
+          "N2": [
+            8.19,
+            14.89,
+            "22/40"
+          ],
+          "N3": [
+            2.38,
+            31.76,
+            "3/40"
+          ],
+          "N4": [
+            0.23,
+            0.51,
+            "18/40"
+          ],
+          "N5": [
+            62.37,
+            89.11,
+            "28/40"
+          ],
+          "N6": [
+            28.72,
+            44.18,
+            "26/40"
+          ],
+          "all": [
+            48.61,
+            63.98,
+            "680/895"
+          ]
+        },
+        "public_L1-L3": {
+          "n": 240,
+          "value": 81.09
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 93.38
+        }
+      },
+      "id": "glm-ocr-cluster-a",
+      "time": {
+        "pages_per_hour_per_gpu_set": 3463.2
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 85.86
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 85.96
+        },
+        "overall": {
+          "failures": {
+            "cap": 1,
+            "model": 1
+          },
+          "n": "94/95",
+          "strict": 90.63,
+          "value": 91.59
+        },
+        "printed": {
+          "n": 28,
+          "value": 89.15
+        },
+        "public": {
+          "L1": [
+            78.66,
+            81.73,
+            "77/80"
+          ],
+          "L2": [
+            70.77,
+            75.49,
+            "75/80"
+          ],
+          "L3": [
+            93.21,
+            94.39,
+            "79/80"
+          ],
+          "L4": [
+            61.84,
+            63.43,
+            "78/80"
+          ],
+          "L5": [
+            40.92,
+            61.76,
+            "53/80"
+          ],
+          "L6": [
+            14.62,
+            46.78,
+            "25/80"
+          ],
+          "L7": [
+            27.47,
+            43.09,
+            "51/80"
+          ],
+          "L8": [
+            82.25,
+            85.46,
+            "77/80"
+          ],
+          "L9": [
+            68.89,
+            86.11,
+            "12/15"
+          ],
+          "N1": [
+            30.81,
+            58.68,
+            "21/40"
+          ],
+          "N2": [
+            6.46,
+            18.45,
+            "14/40"
+          ],
+          "N3": [
+            6.34,
+            36.24,
+            "7/40"
+          ],
+          "N4": [
+            2.99,
+            23.9,
+            "5/40"
+          ],
+          "N5": [
+            72.05,
+            84.77,
+            "34/40"
+          ],
+          "N6": [
+            58.08,
+            58.08,
+            "40/40"
+          ],
+          "all": [
+            51.04,
+            70.5,
+            "648/895"
+          ]
+        },
+        "public_L1-L3": {
+          "n": 240,
+          "value": 80.88
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 93.68
+        }
+      },
+      "id": "qwen3.5-4b-cluster-a",
+      "time": {
+        "pages_per_hour_per_gpu_set": 1936.7
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "hands16": {
+          "failed": 3,
+          "n": 16,
+          "value": 52.43
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 52.48
+        },
+        "overall": {
+          "failures": {
+            "cap": 4,
+            "model": 4
+          },
+          "n": "91/95",
+          "strict": 83.5,
+          "value": 87.17
+        },
+        "printed": {
+          "n": 28,
+          "value": 91.09
+        },
+        "public": {
+          "L1": [
+            47.47,
+            54.25,
+            "70/80"
+          ],
+          "L2": [
+            33.07,
+            47.24,
+            "56/80"
+          ],
+          "L3": [
+            86.64,
+            92.42,
+            "75/80"
+          ],
+          "L4": [
+            27.47,
+            38.55,
+            "57/80"
+          ],
+          "L5": [
+            31.27,
+            48.1,
+            "52/80"
+          ],
+          "L6": [
+            16.92,
+            28.19,
+            "48/80"
+          ],
+          "L7": [
+            11.51,
+            15.88,
+            "58/80"
+          ],
+          "L8": [
+            59.49,
+            69.99,
+            "68/80"
+          ],
+          "L9": [
+            23.23,
+            87.13,
+            "4/15"
+          ],
+          "N1": [
+            5.29,
+            26.45,
+            "8/40"
+          ],
+          "N2": [
+            2.53,
+            5.96,
+            "17/40"
+          ],
+          "N3": [
+            15.85,
+            27.56,
+            "23/40"
+          ],
+          "N4": [
+            14.4,
+            31.99,
+            "18/40"
+          ],
+          "N5": [
+            23.36,
+            54.97,
+            "17/40"
+          ],
+          "N6": [
+            42.37,
+            49.85,
+            "34/40"
+          ],
+          "all": [
+            33.08,
+            48.94,
+            "605/895"
+          ]
+        },
+        "public_L1-L3": {
+          "n": 240,
+          "value": 55.73
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 90.8
+        }
+      },
+      "id": "nemotron-parse-2-cluster-b",
+      "time": {
+        "pages_per_hour_per_gpu_set": 1061.3
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 66.84
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 66.92
+        },
+        "overall": {
+          "failures": {
+            "cap": 1,
+            "model": 1
+          },
+          "n": "94/95",
+          "strict": 84.49,
+          "value": 85.39
+        },
+        "printed": {
+          "n": 28,
+          "value": 83.84
+        },
+        "public": {
+          "L1": [
+            62.59,
+            65.88,
+            "76/80"
+          ],
+          "L2": [
+            40.12,
+            48.63,
+            "66/80"
+          ],
+          "L3": [
+            93.49,
+            93.49,
+            "80/80"
+          ],
+          "L4": [
+            19.38,
+            22.79,
+            "68/80"
+          ],
+          "L5": [
+            41.57,
+            45.56,
+            "73/80"
+          ],
+          "L6": [
+            19.97,
+            24.96,
+            "64/80"
+          ],
+          "L7": [
+            6.49,
+            9.98,
+            "52/80"
+          ],
+          "L8": [
+            80.23,
+            81.25,
+            "79/80"
+          ],
+          "L9": [
+            55.88,
+            83.82,
+            "10/15"
+          ],
+          "N1": [
+            16.2,
+            17.05,
+            "38/40"
+          ],
+          "N2": [
+            8.08,
+            8.51,
+            "38/40"
+          ],
+          "N3": [
+            10.88,
+            12.08,
+            "36/40"
+          ],
+          "N4": [
+            9.39,
+            12.12,
+            "31/40"
+          ],
+          "N5": [
+            80.7,
+            82.77,
+            "39/40"
+          ],
+          "N6": [
+            55.62,
+            55.62,
+            "40/40"
+          ],
+          "all": [
+            41.54,
+            47.06,
+            "790/895"
+          ]
+        },
+        "public_L1-L3": {
+          "n": 240,
+          "value": 65.4
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 89.87
+        }
+      },
+      "id": "unlimited-ocr-cluster-b",
+      "time": {
+        "pages_per_hour_per_gpu_set": 202.8
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 84.95
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 85.16
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 87.96,
+          "value": 87.96
+        },
+        "printed": {
+          "n": 28,
+          "value": 85.27
+        },
+        "public": {
+          "L1": [
+            83.83,
+            85.97,
+            "78/80"
+          ],
+          "L2": [
+            72.41,
+            75.23,
+            "77/80"
+          ],
+          "L3": [
+            90.69,
+            90.69,
+            "80/80"
+          ],
+          "L4": [
+            52.05,
+            55.52,
+            "75/80"
+          ],
+          "L5": [
+            53.0,
+            66.24,
+            "64/80"
+          ],
+          "L6": [
+            38.88,
+            52.71,
+            "59/80"
+          ],
+          "L7": [
+            27.16,
+            32.43,
+            "67/80"
+          ],
+          "L8": [
+            85.48,
+            85.48,
+            "80/80"
+          ],
+          "L9": [
+            84.51,
+            90.54,
+            "14/15"
+          ],
+          "N1": [
+            43.05,
+            59.38,
+            "29/40"
+          ],
+          "N2": [
+            4.18,
+            13.93,
+            "12/40"
+          ],
+          "N3": [
+            25.81,
+            41.3,
+            "25/40"
+          ],
+          "N4": [
+            22.49,
+            64.27,
+            "14/40"
+          ],
+          "N5": [
+            74.34,
+            82.6,
+            "36/40"
+          ],
+          "N6": [
+            59.32,
+            59.32,
+            "40/40"
+          ],
+          "all": [
+            56.66,
+            67.62,
+            "750/895"
+          ]
+        },
+        "public_L1-L3": {
+          "n": 240,
+          "value": 82.31
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 91.14
+        }
+      },
+      "id": "lightonocr3-0.8b-cluster-a",
+      "time": {
+        "pages_per_hour_per_gpu_set": 5527.3
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 0.0
+      },
+      "family": "cluster",
+      "figures": {
+        "hands16": {
+          "failed": 0,
+          "n": 16,
+          "value": 62.74
+        },
+        "handwritten": {
+          "n": 16,
+          "value": 62.78
+        },
+        "overall": {
+          "failures": {},
+          "n": "95/95",
+          "strict": 77.27,
+          "value": 77.27
+        },
+        "printed": {
+          "n": 28,
+          "value": 61.63
+        },
+        "public": {
+          "L1": [
+            46.04,
+            46.63,
+            "79/80"
+          ],
+          "L2": [
+            50.58,
+            50.58,
+            "80/80"
+          ],
+          "L3": [
+            89.72,
+            90.86,
+            "79/80"
+          ],
+          "L4": [
+            44.47,
+            44.47,
+            "80/80"
+          ],
+          "L5": [
+            29.62,
+            29.62,
+            "80/80"
+          ],
+          "L6": [
+            24.47,
+            24.47,
+            "80/80"
+          ],
+          "L7": [
+            23.12,
+            23.12,
+            "80/80"
+          ],
+          "L8": [
+            79.47,
+            79.47,
+            "80/80"
+          ],
+          "L9": [
+            23.63,
+            23.63,
+            "15/15"
+          ],
+          "N1": [
+            3.94,
+            3.94,
+            "40/40"
+          ],
+          "N2": [
+            10.66,
+            10.66,
+            "40/40"
+          ],
+          "N3": [
+            10.7,
+            10.7,
+            "40/40"
+          ],
+          "N4": [
+            5.86,
+            5.86,
+            "40/40"
+          ],
+          "N5": [
+            42.1,
+            42.1,
+            "40/40"
+          ],
+          "N6": [
+            8.21,
+            8.21,
+            "40/40"
+          ],
+          "all": [
+            38.67,
+            38.76,
+            "893/895"
+          ]
+        },
+        "public_L1-L3": {
+          "n": 240,
+          "value": 62.12
+        },
+        "typewritten": {
+          "n": 50,
+          "value": 90.65
+        }
+      },
+      "id": "ppocrv6-medium-cluster-a",
+      "time": {
+        "pages_per_hour_per_gpu_set": 8106.9
+      }
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 0.64
+      },
+      "family": "cloud",
+      "figures": {
+        "overall": {
+          "value": 93.17
+        }
+      },
+      "id": "casc-1-fail",
+      "time": null
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 1.97
+      },
+      "family": "cloud",
+      "figures": {
+        "overall": {
+          "value": 93.11
+        }
+      },
+      "id": "casc-2-fail",
+      "time": null
+    },
+    {
+      "appRoute": null,
+      "cost": {
+        "usd_1000_list": 3.33
+      },
+      "family": "cloud",
+      "figures": {
+        "overall": {
+          "value": 95.8
+        }
+      },
+      "id": "casc-5-fail",
+      "time": null
+    }
+  ],
+  "schemaVersion": 1,
+  "scripts": {
+    "measured": [
+      "Armi",
+      "Armn",
+      "Bali",
+      "Beng",
+      "Bugi",
+      "Cher",
+      "Copt",
+      "Ethi",
+      "Geor",
+      "Glag",
+      "Goth",
+      "Gujr",
+      "Guru",
+      "Java",
+      "Khmr",
+      "Knda",
+      "Lyci",
+      "Mlym",
+      "Mong",
+      "Mtei",
+      "Mymr",
+      "Newa",
+      "Ogam",
+      "Olck",
+      "Orkh",
+      "Orya",
+      "Sinh",
+      "Sund",
+      "Syrc",
+      "Taml",
+      "Telu",
+      "Tfng",
+      "Thai",
+      "Tibt",
+      "arabic",
+      "chinese",
+      "cyrillic",
+      "devanagari",
+      "fraktur",
+      "greek",
+      "hebrew",
+      "japanese",
+      "korean",
+      "kurrent",
+      "latin",
+      "persianOttomanUrdu"
+    ],
+    "strataCounts": {
+      "Armi": 1,
+      "Armn": 13,
+      "Bali": 5,
+      "Beng": 24,
+      "Bugi": 2,
+      "Cher": 3,
+      "Copt": 10,
+      "Ethi": 4,
+      "Geor": 6,
+      "Glag": 2,
+      "Goth": 2,
+      "Gujr": 7,
+      "Guru": 5,
+      "Java": 4,
+      "Khmr": 3,
+      "Knda": 11,
+      "Lyci": 1,
+      "Mlym": 11,
+      "Mong": 1,
+      "Mtei": 1,
+      "Mymr": 5,
+      "Newa": 2,
+      "Ogam": 1,
+      "Olck": 2,
+      "Orkh": 1,
+      "Orya": 5,
+      "Sinh": 4,
+      "Sund": 1,
+      "Syrc": 9,
+      "Taml": 16,
+      "Telu": 13,
+      "Tfng": 1,
+      "Thai": 9,
+      "Tibt": 17,
+      "arabic": 120,
+      "chinese": 43,
+      "cyrillic": 90,
+      "devanagari": 56,
+      "fraktur": 16,
+      "greek": 47,
+      "hebrew": 50,
+      "japanese": 40,
+      "korean": 18,
+      "kurrent": 4,
+      "latin": 524,
+      "persianOttomanUrdu": 30
+    }
+  },
+  "sha256": "3bc0cfc4e5994ade6140031428762e2c6698c0f75baf7fac599a0b69014fd9f8"
+}

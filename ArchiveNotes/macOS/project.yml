@@ -1,0 +1,146 @@
+name: ArchiveNotes
+options:
+  bundleIdPrefix: com.archivelabapp
+  deploymentTarget:
+    macOS: "14.0"
+  xcodeVersion: "16"
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ARCHIVE_GIT_SHA: "dev"
+    ENABLE_HARDENED_RUNTIME: YES
+    # Certificate-based signing, NOT ad-hoc ("-") — see the long note in
+    # ArchiveReader/macOS/project.yml. Short version: an ad-hoc designated requirement is pinned to the
+    # CDHASH, so every rebuild invalidates every TCC grant and macOS re-prompts forever; a cert pins it
+    # to the CERT, which is stable. Set at base so app + both test bundles share ONE identity.
+    # Self-signed, local-only, never notarized. Create it with ops/setup-signing-cert.sh.
+    CODE_SIGN_IDENTITY: "Archive Suite Dev"
+    CODE_SIGN_STYLE: Manual
+
+packages:
+  ArchiveCore:
+    path: ../../packages/ArchiveCore
+  ArchiveNotesCore:
+    path: ../../packages/ArchiveNotesCore
+  SwiftCMark:
+    url: https://github.com/swiftlang/swift-cmark.git
+    exactVersion: "0.8.0"
+
+targets:
+  ArchiveNotes:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/ArchiveNotes
+        excludes: [ThirdParty]
+      - path: Sources/ArchiveNotes/ThirdParty
+        type: folder
+        buildPhase: resources
+      - path: ../../packages/UITestSupport/App   # W40.e9 appearance seam, W40.e13 transient recorder (DEBUG)
+      - path: ../../packages/UITestSupport/Shared   # W40.e13 transient analysis, also in the UI suite
+    dependencies:
+      - package: ArchiveCore
+        product: ArchiveCore
+      - package: ArchiveCore
+        product: ArchiveCoreUI
+      - package: ArchiveNotesCore
+      - package: SwiftCMark
+        product: cmark-gfm
+      - package: SwiftCMark
+        product: cmark-gfm-extensions
+      - sdk: AppIntents.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.archivelabapp.notebook
+        INFOPLIST_FILE: Sources/ArchiveNotes/Info.plist
+        SWIFT_VERSION: "6.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      configs:
+        # Debug uses the UITest entitlements (superset: adds a temporary-exception for the
+        # fixture path under /Users/ so XCUITests can read/write tags in the sandbox). The
+        # override code path is #if DEBUG + launch-arg gated — inactive in normal Debug runs.
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: Sources/ArchiveNotes/ArchiveNotes.uitest.entitlements
+        # Release uses the production entitlements (byte-identical to the original). Xcode injects
+        # get-task-allow into a locally signed build unless told not to; measured on the Release
+        # product (W40.release-no-debug-entitlements), as the Reader and Processor found.
+        Release:
+          ARCHS: arm64
+          CODE_SIGN_ENTITLEMENTS: Sources/ArchiveNotes/ArchiveNotes.entitlements
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+
+  ArchiveNotesTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests/ArchiveNotesTests
+    dependencies:
+      - target: ArchiveNotes
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.archivelabapp.notebook.tests
+        # W40.e2: the leak-harvest hold (Tests/ArchiveNotesTests/LeakHarvestHold.swift), inert unless asked for.
+        INFOPLIST_KEY_NSPrincipalClass: ANLeakHarvestHold
+
+  ArchiveNotesUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - Tests/ArchiveNotesUITests
+      - path: ../../packages/UITestSupport/Runner   # W40.e9 layout guard, shared by every UI suite
+      - path: ../../packages/UITestSupport/Shared   # W40.e13 transient analysis, shared with the app
+    dependencies:
+      - target: ArchiveNotes
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.archivelabapp.notebook.uitests
+        TEST_TARGET_NAME: ArchiveNotes
+        # The UI runner may replace only the generated Tart fixture cache during live recovery.
+        CODE_SIGN_ENTITLEMENTS: Sources/ArchiveNotes/ArchiveNotesUITests.entitlements
+        # ENABLE_HARDENED_RUNTIME: NO is RETAINED. It was found necessary under ad-hoc signing
+        # (CODE_SIGN_IDENTITY "-") or the Runner couldn't load the xctest plugin — library validation
+        # rejected mismatched CDHashes — the key finding from the Reader harness (W7.1). Signing moved
+        # to a certificate on 2026-08-07, which plausibly makes this unnecessary (runner and plugin now
+        # share one cert, which is exactly what library validation wants), but that was NOT re-tested,
+        # so the known-good setting stays. Don't flip it casually.
+        ENABLE_HARDENED_RUNTIME: NO
+
+schemes:
+  # The free smoke / autonomous gate must not even build the GUI-test runner. Keep that target only in
+  # ArchiveNotes below, where the VM harness selects it explicitly.
+  ArchiveNotesUnit:
+    build:
+      targets:
+        ArchiveNotes: all
+        ArchiveNotesTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - ArchiveNotesTests
+      environmentVariables:
+        ARCHIVE_NOTES_SCALE_ACCEPTANCE: "${ARCHIVE_NOTES_SCALE_ACCEPTANCE}"
+
+  ArchiveNotes:
+    build:
+      targets:
+        ArchiveNotes: all
+        ArchiveNotesTests: [test]
+        ArchiveNotesUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - ArchiveNotesTests
+        - ArchiveNotesUITests

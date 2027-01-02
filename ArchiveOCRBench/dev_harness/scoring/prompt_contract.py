@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
 """Canonical ArchiveOCR-Index v1.0 prompt contract.
 
-Implements Section 4.1 of the ArchiveOCR-Index v1.0 specification:
+Implements the standalone ArchiveOCR-Dev v1.0 neutral prompt contract:
 - One neutral prompt template sent identically to every evaluated model.
 - Parameterized strictly by explicit boolean `convention_flags`.
 - Strictly forbids "US archive" wording and any language, date, place, script,
   or work-title hints.
 
-Historical frozen runs (`ocr_truth.PROMPT`, `ocr_panel.PROMPT`) remain untouched
-so existing SHA-256 locks (`farmshare_incremental.py`, etc.) keep passing.
 """
 from __future__ import annotations
 
@@ -18,11 +16,13 @@ from pathlib import Path
 import re
 from typing import Iterable, Mapping
 
-PROMPT_CONTRACT_VERSION = "archiveocr-index-prompt-v1"
+PROMPT_CONTRACT_VERSION = "archiveocr-index-prompt-v2"
 ATLAS_PROMPT_CONTRACT_VERSION = "atlas-wizard-lang-v1"
 AUDITED_CONVENTION_FLAGS_PATH: Path | None = None
-OUTPUT_MODES: tuple[str, ...] = ("plain_text", "html_table")
+OUTPUT_MODES: tuple[str, ...] = ("plain_text", "plain_text_ledger", "html_table")
 DEFAULT_OUTPUT_MODE = "plain_text"
+MARGINALIA_PLACEMENTS: tuple[str, ...] = ("natural", "before_body", "after_body", "inline")
+DEFAULT_MARGINALIA_PLACEMENT = "natural"
 ALLOWED_HTML_TABLE_TAGS: tuple[str, ...] = (
     "table",
     "thead",
@@ -45,7 +45,7 @@ CONVENTION_FLAG_KEYS: tuple[str, ...] = (
 )
 
 # Canonical baseline with all optional paratext/normalization flags explicitly False.
-# Per-cluster verified convention flags are supplied by the evaluation harness at runtime.
+# Callers attach per-cluster flags explicitly when overriding defaults.
 DEFAULT_CONVENTION_FLAGS: dict[str, bool] = {k: False for k in CONVENTION_FLAG_KEYS}
 
 # Presets for convenience / smoke testing.
@@ -134,7 +134,27 @@ def validate_convention_flags(flags: Mapping[str, object]) -> dict[str, bool]:
     return out
 
 
-def _flag_line(key: str, value: bool) -> str:
+def validate_marginalia_placement(placement: object, *, include_marginalia: bool) -> str:
+    """Validate optional marginalia placement directive."""
+    if not isinstance(placement, str):
+        raise TypeError(f"marginalia_placement must be str, got {type(placement).__name__}")
+    if placement not in MARGINALIA_PLACEMENTS:
+        raise ValueError(
+            f"Invalid marginalia_placement {placement!r}; expected one of {MARGINALIA_PLACEMENTS}"
+        )
+    if placement != DEFAULT_MARGINALIA_PLACEMENT and not include_marginalia:
+        raise ValueError(
+            f"marginalia_placement={placement!r} requires include_marginalia=True"
+        )
+    return placement
+
+
+def _flag_line(
+    key: str,
+    value: bool,
+    *,
+    marginalia_placement: str = DEFAULT_MARGINALIA_PLACEMENT,
+) -> str:
     if key == "include_running_heads":
         return (
             "Include running heads (repeated top headers)."
@@ -148,11 +168,15 @@ def _flag_line(key: str, value: bool) -> str:
             else "Omit page numbers and folio numbers."
         )
     if key == "include_marginalia":
-        return (
-            "Include marginalia and side notes, placed in natural reading order."
-            if value
-            else "Omit marginalia and side notes."
-        )
+        if not value:
+            return "Omit marginalia and side notes."
+        if marginalia_placement == "before_body":
+            return "Include marginalia and side notes, placed before the main body text in reading order."
+        if marginalia_placement == "after_body":
+            return "Include marginalia and side notes, placed after the main body text in reading order."
+        if marginalia_placement == "inline":
+            return "Include marginalia and side notes inline immediately beside or after the paragraph they annotate."
+        return "Include marginalia and side notes, placed in natural reading order."
     if key == "include_footnotes":
         return (
             "Include footnotes after the main text they belong to."
@@ -191,24 +215,45 @@ def validate_output_mode(output_mode: object) -> str:
     return output_mode
 
 
+_TABLE_PARATEXT_FLAGS = ("include_running_heads", "include_folios", "include_marginalia", "include_footnotes")
+
+
+def _prompt_flags(convention_flags: Mapping[str, object], mode: str) -> dict[str, bool]:
+    flags = validate_convention_flags(convention_flags)
+    if mode == "html_table":
+        # Page-level editions may include paratext, but table truth contains only cells.
+        flags.update(dict.fromkeys(_TABLE_PARATEXT_FLAGS, False))
+    return flags
+
+
 def render_prompt(
     convention_flags: Mapping[str, object],
     *,
     output_mode: str = DEFAULT_OUTPUT_MODE,
+    marginalia_placement: str = DEFAULT_MARGINALIA_PLACEMENT,
 ) -> str:
     """Render the canonical neutral prompt for `convention_flags` and `output_mode`."""
-    flags = validate_convention_flags(convention_flags)
     mode = validate_output_mode(output_mode)
-    if mode == "plain_text":
+    flags = _prompt_flags(convention_flags, mode)
+    placement = validate_marginalia_placement(
+        marginalia_placement,
+        include_marginalia=flags["include_marginalia"],
+    )
+    if mode in ("plain_text", "plain_text_ledger"):
+        reading_order_rule = (
+            "- Transcribe row by row in natural reading direction (one ledger entry or row per line, keeping each entry together with its associated amounts or values on the same line)."
+            if mode == "plain_text_ledger"
+            else "- Follow natural reading order (for multi-column pages, read column by column)."
+        )
         lines = [
             "Transcribe all visible text on this historical document page accurately.",
             "",
             "Rules:",
-            "- Follow natural reading order (for multi-column pages, read column by column).",
+            reading_order_rule,
             "- Keep the original spelling, capitalization, and punctuation. Do not correct, modernize, translate, or summarize.",
         ]
         for key in CONVENTION_FLAG_KEYS:
-            lines.append(f"- {_flag_line(key, flags[key])}")
+            lines.append(f"- {_flag_line(key, flags[key], marginalia_placement=placement)}")
         lines.extend(
             [
                 "- For a word you cannot read, or one hidden or cut off, write [illegible].",
@@ -230,8 +275,13 @@ def render_prompt(
         "- Keep the original spelling, capitalization, punctuation, numbers, symbols, and units. Do not correct, modernize, translate, calculate, or summarize.",
         '- Keep ditto marks (such as ", \'\', 〃, do., or idem) literally as written; do not expand them.',
     ]
+    lines.append(
+        "- Include every cell belonging to the table or ledger grid (including repeated column headers, marginal totals, and folio/reference columns); omit only text outside the table grid."
+    )
     for key in CONVENTION_FLAG_KEYS:
-        lines.append(f"- {_flag_line(key, flags[key])}")
+        if key in _TABLE_PARATEXT_FLAGS:
+            continue
+        lines.append(f"- {_flag_line(key, flags[key], marginalia_placement=placement)}")
     lines.extend(
         [
             "- For a word or value you cannot read, or one hidden or cut off, write [illegible].",
@@ -259,21 +309,29 @@ def prompt_bundle(
     convention_flags: Mapping[str, object],
     *,
     output_mode: str = DEFAULT_OUTPUT_MODE,
+    marginalia_placement: str = DEFAULT_MARGINALIA_PLACEMENT,
 ) -> dict[str, object]:
     """Return the complete immutable prompt record suitable for run manifests."""
-    flags = validate_convention_flags(convention_flags)
     mode = validate_output_mode(output_mode)
-    text = render_prompt(flags, output_mode=mode)
+    flags = _prompt_flags(convention_flags, mode)
+    placement = validate_marginalia_placement(
+        marginalia_placement,
+        include_marginalia=flags["include_marginalia"],
+    )
+    text = render_prompt(flags, output_mode=mode, marginalia_placement=placement)
     hints = find_forbidden_hints(text)
     if hints:
         raise ValueError(f"Canonical prompt triggered forbidden-hint guard: {hints}")
-    return {
+    bundle: dict[str, object] = {
         "version": PROMPT_CONTRACT_VERSION,
         "output_mode": mode,
         "convention_flags": flags,
         "text": text,
         "sha256": prompt_sha256(text),
     }
+    if placement != DEFAULT_MARGINALIA_PLACEMENT:
+        bundle["marginalia_placement"] = placement
+    return bundle
 
 
 def normalize_language_hints(languages: Iterable[str] | str | None) -> list[str]:
@@ -305,20 +363,76 @@ def languages_from_manifest_rows(rows: Iterable[Mapping[str, object]]) -> list[s
     return normalize_language_hints(raw)
 
 
-def load_audited_flags_for_stratum(
+def load_audited_flags_entry(
     stratum: str,
     *,
+    cluster_id: str | None = None,
     audited_path: Path | None = AUDITED_CONVENTION_FLAGS_PATH,
-) -> tuple[dict[str, bool], bool]:
-    """Return `(flags, is_verified)` for `stratum`, falling back to DEFAULT_CONVENTION_FLAGS."""
+) -> tuple[dict[str, bool], bool, str | None, str | None]:
+    """Return `(flags, is_verified, matched_key, source)` for a cluster or stratum.
+
+    Lookup order:
+      1. Exact `cluster_id` (when provided) in `entries`.
+      2. Exact `stratum` key in `entries` (applies to the whole stratum).
+      3. Only when `cluster_id` is omitted (`None`), cluster-keyed entries matching
+         `f"{stratum}:"`: if exactly one exists, or all matching entries agree on
+         `flags`, return that verified entry. Ambiguous multi-cluster strata with
+         differing flags fall back to DEFAULT_CONVENTION_FLAGS with
+         `is_verified=False`. An explicitly requested `cluster_id` never inherits
+         another sibling cluster's `f"{stratum}:{other}"` entry.
+    """
     if audited_path is not None and audited_path.is_file():
         doc = json.loads(audited_path.read_text(encoding="utf-8"))
         entries = doc.get("entries") or {}
-        if stratum in entries:
-            raw = entries[stratum]
+
+        def _extract(key: str) -> tuple[dict[str, bool], bool, str, str | None]:
+            raw = entries[key]
             flags = raw["flags"] if isinstance(raw, dict) and "flags" in raw else raw
-            return validate_convention_flags(flags), True
-    return dict(DEFAULT_CONVENTION_FLAGS), False
+            source = raw.get("source") if isinstance(raw, dict) else None
+            return validate_convention_flags(flags), True, key, source
+
+        if cluster_id and cluster_id in entries:
+            return _extract(cluster_id)
+        if stratum in entries:
+            return _extract(stratum)
+        if not cluster_id:
+            prefix = f"{stratum}:"
+            cluster_matches = sorted(k for k in entries if k.startswith(prefix))
+            if cluster_matches:
+                parsed = [_extract(k) for k in cluster_matches]
+                first_flags = parsed[0][0]
+                if all(item[0] == first_flags for item in parsed[1:]):
+                    matched_key = cluster_matches[0] if len(cluster_matches) == 1 else f"{prefix}*"
+                    return first_flags, True, matched_key, parsed[0][3]
+    return dict(DEFAULT_CONVENTION_FLAGS), False, None, None
+
+
+def load_audited_flags_for_stratum(
+    stratum: str,
+    *,
+    cluster_id: str | None = None,
+    audited_path: Path | None = AUDITED_CONVENTION_FLAGS_PATH,
+) -> tuple[dict[str, bool], bool]:
+    """Return `(flags, is_verified)` for `stratum` (or `cluster_id`), falling back to DEFAULT_CONVENTION_FLAGS."""
+    flags, is_verified, _key, _source = load_audited_flags_entry(
+        stratum,
+        cluster_id=cluster_id,
+        audited_path=audited_path,
+    )
+    return flags, is_verified
+
+
+def _validate_atlas_language_hints(langs: list[str]) -> None:
+    """Reject non-language hints (years, places, US archive, work titles, parenthetical metadata) in language hints."""
+    for lang in langs:
+        if "(" in lang or ")" in lang:
+            raise ValueError(f"Atlas language hint must not contain parenthetical metadata: {lang!r}")
+        for name, pat in _FORBIDDEN_PATTERNS:
+            if name == "language_or_script_hint":
+                continue
+            m = pat.search(lang)
+            if m:
+                raise ValueError(f"Atlas language hint triggered forbidden-hint guard ({name}: {m.group(0)!r}): {lang!r}")
 
 
 def render_atlas_prompt(
@@ -326,6 +440,7 @@ def render_atlas_prompt(
     *,
     languages: Iterable[str] | str | None = None,
     output_mode: str = DEFAULT_OUTPUT_MODE,
+    marginalia_placement: str | None = None,
 ) -> str:
     """Render the Historian Atlas / Archive Processor intro-wizard prompt (`atlas-wizard-lang-v1`).
 
@@ -333,8 +448,12 @@ def render_atlas_prompt(
     plus Archive Processor's exact wizard language line (`ReaderLanguageSettings.promptHint`):
         Expected document language(s): <Language(s)>.
     """
-    base = render_prompt(convention_flags, output_mode=output_mode)
+    kwargs: dict[str, object] = {"output_mode": output_mode}
+    if marginalia_placement is not None:
+        kwargs["marginalia_placement"] = marginalia_placement
+    base = render_prompt(convention_flags, **kwargs)
     langs = normalize_language_hints(languages)
+    _validate_atlas_language_hints(langs)
     if not langs:
         return base
     return f"{base}\n\nExpected document language(s): {', '.join(langs)}."
@@ -345,17 +464,22 @@ def atlas_prompt_bundle(
     *,
     languages: Iterable[str] | str | None = None,
     output_mode: str = DEFAULT_OUTPUT_MODE,
+    marginalia_placement: str | None = None,
 ) -> dict[str, object]:
     """Return immutable prompt bundle for Historian Atlas runs matching Archive Processor's wizard."""
-    flags = validate_convention_flags(convention_flags)
     mode = validate_output_mode(output_mode)
-    base = render_prompt(flags, output_mode=mode)
+    flags = _prompt_flags(convention_flags, mode)
+    kwargs: dict[str, object] = {"output_mode": mode}
+    if marginalia_placement is not None:
+        kwargs["marginalia_placement"] = marginalia_placement
+    base = render_prompt(flags, **kwargs)
     hints = find_forbidden_hints(base)
     if hints:
         raise ValueError(f"Atlas base prompt triggered forbidden-hint guard: {hints}")
     langs = normalize_language_hints(languages)
-    text = render_atlas_prompt(flags, languages=langs, output_mode=mode)
-    return {
+    _validate_atlas_language_hints(langs)
+    text = render_atlas_prompt(flags, languages=langs, output_mode=mode, marginalia_placement=marginalia_placement)
+    bundle: dict[str, object] = {
         "version": ATLAS_PROMPT_CONTRACT_VERSION,
         "output_mode": mode,
         "convention_flags": flags,
@@ -363,3 +487,6 @@ def atlas_prompt_bundle(
         "text": text,
         "sha256": prompt_sha256(text),
     }
+    if marginalia_placement is not None:
+        bundle["marginalia_placement"] = marginalia_placement
+    return bundle

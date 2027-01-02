@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- DEBUG-ONLY entitlements (project.yml maps this file to the Debug config; Release uses
+	     ArchiveReader.entitlements, which must NEVER gain get-task-allow).
+	     get-task-allow is required since signing moved from ad-hoc to a certificate (2026-08-07):
+	     XCTest injects into the app under test, and a real signature + hardened runtime refuses that
+	     without it ("test host is not debuggable"). The unit bundle is app-HOSTED, so this gates the
+	     whole unit suite, not just the UITests.
+
+	     disable-library-validation is required for the same reason. Xcode 16 splits a Debug build's
+	     code into ArchiveReader.debug.dylib inside the bundle, and ENABLE_HARDENED_RUNTIME: YES turns
+	     ON library validation, which only loads code sharing the main binary's TEAM ID. Our cert is
+	     self-signed, so TeamIdentifier is "not set" — and "no team" does NOT satisfy "same team", so
+	     dyld refused the dylib and the app died at launch with SIGABRT ("Library not loaded:
+	     @rpath/ArchiveReader.debug.dylib … (code signature…)"), taking every app-hosted test with it.
+	     This is the W7.1 finding generalised: ad-hoc signing sidestepped library validation; a real
+	     cert with no team does not. Release keeps hardened runtime AND strict library validation. -->
+	<key>com.apple.security.cs.disable-library-validation</key>
+	<true/>
+	<key>com.apple.security.get-task-allow</key>
+	<true/>
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<key>com.apple.security.files.bookmarks.app-scope</key>
+	<true/>
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+	<!-- W40.fix-reader-tag-quarantine: without this, every tag write (any xattr write, even a bare
+	     setxattr) by the sandboxed app stamps the file com.apple.quarantine, or ORs its flags into
+	     another app's existing stamp, and the sandbox forbids removing it again. With it, a write
+	     under a user-selected or bookmark scope leaves quarantine untouched (measured 2026-10-31).
+	     The cost: files this app CREATES in user-selected folders are not quarantined either. -->
+	<key>com.apple.security.files.user-selected.executable</key>
+	<true/>
+	<key>com.apple.security.temporary-exception.files.absolute-path.read-write</key>
+	<array>
+		<string>/Users/</string>
+	</array>
+	<!-- Allows the local Zotero connector (127.0.0.1) and the user-initiated GitHub update check. -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<!-- W49.reader-print-open-app: File ▸ Print… (⌘P). Without it the sandbox refuses the print panel with
+	     "This application does not support printing" (seen in the VM, 2026-11-26). -->
+	<key>com.apple.security.print</key>
+	<true/>
+</dict>
+</plist>

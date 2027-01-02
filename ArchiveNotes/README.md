@@ -1,0 +1,127 @@
+# Archive Notebook
+
+A native macOS app for **provenance-first note-taking** from archival sources. Built for historians
+and archivists who read documents in [**Archive Reader**](../ArchiveReader) (its sibling) and want to
+write notes and extracts that link *durably* back to the exact page they came from. The third app in
+**Archive Lab** (this monorepo; source lives in `ArchiveNotes/`).
+
+Archive Notebook is the *think & write* companion to the Processor's *capture & tag* and the Reader's
+*find & read*: take notes and build extracts from archival PDFs, keep a durable link to the source
+page (survives a computer move), attach Zotero references, organize with folders / smart folders /
+replication, and search everything full-text — designed to stay fast at **100,000 notes / 2 million
+words**.
+
+## Install
+
+Requires **Apple silicon (M1 or later)** and **macOS 14 Sonoma or later**. Open the notarized
+Archive Lab DMG and drag Archive Notebook to Applications. [Suite downloads](../README.md#install)
+
+Try the [Quick Start](../docs/QUICK_START.md#3-write-a-note-with-a-source-in-archive-notebook) to write
+a note that cites a source page.
+
+## Library storage
+
+Choose **File ▸ New Library…** or **Open Library…**. A library is a single `.archivenotes` item in
+Finder containing Markdown notes and their attachments. Notes saves subjects, dates and quality
+in the Markdown front matter. It reads archive PDFs to display source pages and leaves the PDFs
+in place. Keep the library and your working archive on a local disk. Cloud drives can create
+conflicting copies or interrupt access.
+
+## What it does
+
+- **Notes** — a note is a single Markdown file with a title, date, quality rating, and
+  subjects, all in durable YAML front-matter. Styled editor with a raw-Markdown toggle (⌘/).
+  The styled editor keeps the lines you type. Markdown has no empty paragraph or empty list item, so
+  the file holds an extra empty line next to a heading, list, quote, code block, raw HTML block or source block,
+  or at the end of the note, as a line that is `&nbsp;` alone, and an empty list item as `- &nbsp;`. The raw
+  view shows those `&nbsp;` lines; the
+  styled view shows them as empty lines.
+  Enter pipe tables and `[^label]` footnotes in Raw Markdown, then switch back to edit the table cells or
+  ⌘-click a footnote reference to jump to its definition. Table column spacing refreshes when you switch
+  back to styled or reopen the note. Create checkboxes with Format ▸ Task List and
+  click a checkbox to change its state. Strikethrough is available in the formatting toolbar and menu.
+  Inline HTML formatting supports bold, italic, underline, highlight, strike, superscript, subscript and
+  line breaks. Other HTML remains visible as source.
+- **Provenance** — paste a page/document link copied from Archive Reader to drop a **source block**
+  with a chip that jumps back to (and previews) the exact source; links are GUID-based, so they
+  survive the corpus moving to another computer (one re-grant).
+- **Extracts** — build an extract from selected passages across notes; each extract carries its own
+  title/date and an embedded, snapshot-independent copy of the source passage's bytes.
+- **Zotero** — attach Zotero reference links and citation metadata to a note. Right-click a Zotero source chip
+  or inspector entry and choose **Copy Scannable Cite** to paste a citation marker into a draft. Zotero's
+  local API must be enabled.
+- **Organize** — a mutable folder tree, **smart folders** (saved searches), and **replication** (one
+  note in many folders as memberships, never copies) with a delete-last-instance guard. Templates
+  per folder.
+- **Search** — full-text, as-you-type search across titles, bodies, subjects and linked document names.
+  Matching notes show a short excerpt with the original spelling highlighted. Search supports unspaced
+  Chinese, Japanese and Korean text, as well as Arabic, Hebrew, Greek and Cyrillic words. Open
+  **Search options** beside the search field and turn on **Historical Spelling Folding** to find pairs
+  such as *iustice* and *justice* or *Müller* and *Mueller*, or to search Greek, Hebrew and Arabic
+  with or without accent and vowel marks. The option starts off in each window and applies to
+  indexed text in that window, including Advanced Search and Smart Folders.
+- Two windows (**Notes** and **Extracts**), a virtualized list that stays smooth at scale, and
+  keyboard-driven editing.
+
+## Building
+
+Prereq: Xcode 16+ (macOS 14+ target), `brew install xcodegen`. The `.xcodeproj` is **generated** by
+XcodeGen and not committed — run bootstrap first:
+
+```bash
+./bootstrap.sh            # installs XcodeGen if needed, generates the project
+open macOS/ArchiveNotes.xcodeproj
+```
+
+Headless build / CI check:
+
+```bash
+cd macOS && xcodegen generate && \
+  xcodebuild -scheme ArchiveNotes -configuration Debug -derivedDataPath ./build/DD build
+```
+
+Regenerate with `xcodegen generate` whenever files are added — `project.yml` is authoritative; never
+hand-edit the `.pbxproj`.
+
+## Running & testing
+
+```bash
+./launch.sh notes         # from the repo root (build-if-stale, then launch)
+cd ArchiveNotes && ./launch.sh   # …or from this app dir
+
+./test-smoke.sh notes     # from the repo root — build + unit suite (no network, no corpus)
+cd ArchiveNotes && ./test-smoke.sh
+```
+
+GUI verification uses the XCUITest harness (`ArchiveNotesUITests`) with a scratch fixture built by
+`scripts/make-notes-fixture.sh` — its default generates the embedded
+Reader PDFs and does not require any corpus — and driven by
+`scripts/gui-drive-notes.sh` — see
+`scripts/GUI-HARNESS.md`. It is deliberately opt-in (off-screen via
+`ops/gui/vm-gui-runner.sh notes xcuitest`), never part of the `ArchiveNotesUnit` smoke scheme. The
+durable-link scenario has a build-free proof,
+`scripts/e2e-durable-links.sh`. **Never point any of these at the real
+store or corpus** — GUI_SAFETY.md.
+
+## Project docs
+
+- CLAUDE.md — authoritative app guide: Core Directive, stack & build, the full
+  Implementation Map.
+- AGENTS.md — multi-agent / worktree workflow, ownership lanes, and verification policy.
+- GUI_SAFETY.md — file safety when testing against a scratch library and archive.
+- SMOKE_TEST.md — the manual/driven GUI smoke-test procedure and record.
+- KNOWN_ISSUES.md — open limits; fixed history in
+  KNOWN_ISSUES_HISTORY.md.
+
+## Architecture (short)
+
+Swift 6 · SwiftUI (+ AppKit where needed) · PDFKit · system SQLite FTS5 (no third-party deps) ·
+XcodeGen build · sandboxed; the store is an `.archivenotes` library package the user makes or opens
+(File ▸ New Library… / Open Library…), kept by security-scoped bookmark; there is no hidden container store. Depends on the
+shared [`ArchiveCore`](../packages/ArchiveCore) package for tags, PDF parsing, durable links, and the
+suite marker. The store is a set of UUID-folder Markdown notes (`NoteStore`), indexed into a
+disposable FTS5 cache (`NotesIndex`); folders/memberships/templates live in an
+`OrganizationStore` graph. The index is
+brought up to date from disk at launch and on File ▸ Reload Library, which also picks up notes and an
+`organization.json` changed outside the app (a sync service, another Mac) without a relaunch. Domain
+logic stays UI-free so the safety-critical write path is testable in isolation.

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scorer_version": "archiveocr-table-scorer-v1",
-  "plan_authority": "ArchiveOCR-Index v1.0 specification (Section 4.2)",
+  "plan_authority": "ArchiveOCR-Dev v1.0 standalone specification (README.md)",
   "fixtures": [
     {
       "id": "fixture_1_empty_grid",

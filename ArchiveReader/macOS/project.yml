@@ -1,0 +1,148 @@
+name: ArchiveReader
+options:
+  bundleIdPrefix: com.archivelabapp
+  deploymentTarget:
+    macOS: "14.0"
+  xcodeVersion: "16"
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ARCHIVE_GIT_SHA: "dev"
+    ENABLE_HARDENED_RUNTIME: YES
+    # Certificate-based signing, NOT ad-hoc ("-"). An ad-hoc signature's designated requirement is
+    # pinned to the CDHASH, which changes on every rebuild — so macOS forgets every TCC grant
+    # (Desktop/Documents/…) and re-prompts forever; with the daemon rebuilding all day that is a
+    # prompt per build. A certificate pins the requirement to the CERT instead, which is stable, so
+    # one "Allow" survives every rebuild. Set at base so the app AND both test bundles share one
+    # identity — the UITest runner (com.archivereader.uitests.xctrunner) is a separate TCC client and
+    # would otherwise keep prompting on its own account.
+    # Self-signed, local-only, never notarized. Create it with ops/setup-signing-cert.sh.
+    CODE_SIGN_IDENTITY: "Archive Suite Dev"
+    CODE_SIGN_STYLE: Manual
+
+packages:
+  ArchiveCore:
+    path: ../../packages/ArchiveCore
+  # Reference-image regression testing for the unit bundle (headless; no app launch).
+  # Used by SnapshotTests; the render/pixel guards in RenderProbe need no external dep.
+  SnapshotTesting:
+    url: https://github.com/pointfreeco/swift-snapshot-testing
+    from: "1.17.0"
+
+targets:
+  ArchiveReader:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/ArchiveReader
+        excludes: [ThirdParty]
+      - path: PDFObjectCopy
+      - path: Sources/ArchiveReader/ThirdParty
+        type: folder
+        buildPhase: resources
+      - path: ../../packages/UITestSupport/App   # W40.e9 appearance seam, W40.e13 transient recorder (DEBUG)
+      - path: ../../packages/UITestSupport/Shared   # W40.e13 transient analysis, also in the UI suite
+    dependencies:
+      - package: ArchiveCore
+        product: ArchiveCore
+      - package: ArchiveCore
+        product: ArchiveCoreUI
+      - sdk: AppIntents.framework
+      - sdk: libz.tbd
+    preBuildScripts:
+      - name: Stage static PDF copy library
+        script: '"$PROJECT_DIR/../scripts/bootstrap-qpdf.sh"'
+        basedOnDependencyAnalysis: false
+    postBuildScripts:
+      - name: Bundle PDF copy library licenses
+        script: |
+          destination="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/ThirdParty/PDFCopy"
+          mkdir -p "$destination"
+          cp "$PDF_COPY_LIBRARY_DIR/NOTICE" "$destination/NOTICE"
+        basedOnDependencyAnalysis: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.archivelabapp.reader
+        CLANG_CXX_LANGUAGE_STANDARD: c++20
+        SWIFT_OBJC_BRIDGING_HEADER: PDFObjectCopy/SegmentPDFObjectCopy.h
+        PDF_COPY_LIBRARY_DIR: "$(PROJECT_DIR)/Vendor/qpdf-12.4.3-jpeg-3.1.3-macos14-$(NATIVE_ARCH_ACTUAL)"
+        HEADER_SEARCH_PATHS: ["$(inherited)", "$(PDF_COPY_LIBRARY_DIR)/include"]
+        OTHER_LDFLAGS: ["$(inherited)", "$(PDF_COPY_LIBRARY_DIR)/libqpdf.a", "$(PDF_COPY_LIBRARY_DIR)/libjpeg.a"]
+        INFOPLIST_FILE: Sources/ArchiveReader/Info.plist
+        SWIFT_VERSION: "6.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      configs:
+        # Debug uses the UITest entitlements (superset: adds a temporary-exception for the
+        # fixture path so XCUITests can read/write tags in the sandbox). The override code
+        # path is #if DEBUG + launch-arg gated — inactive in normal Debug runs.
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: Sources/ArchiveReader/ArchiveReader.uitest.entitlements
+        # Release uses the production entitlements: the sandbox, app-scoped bookmarks, user-selected
+        # read-write, and user-selected.executable so a tag write does not stamp com.apple.quarantine
+        # (W40.fix-reader-tag-quarantine). Xcode injects get-task-allow into a locally signed build unless
+        # told not to; measured on the Release product (W40.reader-scale-measure), as the Processor found.
+        Release:
+          ARCHS: arm64
+          CODE_SIGN_ENTITLEMENTS: Sources/ArchiveReader/ArchiveReader.entitlements
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+
+  ArchiveReaderTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests/ArchiveReaderTests
+    dependencies:
+      - target: ArchiveReader
+      - package: SnapshotTesting
+        product: SnapshotTesting
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.archivelabapp.reader.tests
+        # W40.e2: the leak-harvest hold (Tests/ArchiveReaderTests/LeakHarvestHold.swift), inert unless asked for.
+        INFOPLIST_KEY_NSPrincipalClass: ARLeakHarvestHold
+
+  ArchiveReaderUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - Tests/ArchiveReaderUITests
+      - path: ../../packages/UITestSupport/Runner   # W40.e9 layout guard, shared by every UI suite
+      - path: ../../packages/UITestSupport/Shared   # W40.e13 transient analysis, shared with the app
+    dependencies:
+      - target: ArchiveReader
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.archivelabapp.reader.uitests
+        TEST_TARGET_NAME: ArchiveReader
+        # The UI runner may replace only the generated Tart fixture cache during live recovery.
+        CODE_SIGN_ENTITLEMENTS: Sources/ArchiveReader/ArchiveReaderUITests.entitlements
+        # ENABLE_HARDENED_RUNTIME: NO is RETAINED deliberately. It was found necessary under ad-hoc
+        # signing (W7.1) — the Runner couldn't load the xctest plugin because library validation
+        # rejected mismatched CDHashes. Certificate signing plausibly makes it unnecessary (runner and
+        # plugin now share one cert, which is what library validation wants), but that was NOT
+        # re-tested when signing changed, so the working setting stays. Don't flip it casually.
+        ENABLE_HARDENED_RUNTIME: NO
+
+schemes:
+  ArchiveReader:
+    build:
+      targets:
+        ArchiveReader: all
+        ArchiveReaderTests: [test]
+        ArchiveReaderUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - ArchiveReaderTests
+        - ArchiveReaderUITests

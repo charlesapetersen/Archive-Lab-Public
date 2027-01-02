@@ -1,0 +1,133 @@
+/// A storage estimate for the selected folder. Use exact payload bytes when known.
+/// The app supplies prices only for models this Mac can install. Shared support
+/// software stays on the startup disk.
+public struct LocalAIPlan: Equatable, Sendable {
+    public enum Capability: String, CaseIterable, Sendable {
+        case reading, newspapers, breaks, dates, labels, alternatives, compactOCR, historicalOCR, indicOCR
+
+        public var manualModel: Model? {
+            switch self {
+            case .compactOCR: .miniCPM
+            case .historicalOCR: .churro
+            case .indicOCR: .ememIndic
+            default: nil
+            }
+        }
+    }
+
+    public enum Model: CaseIterable, Sendable {
+        case qwen9, qwenVL, lightOn, ovis, layout, segmenter, publication, gemma, miniCPM, churro, ememIndic
+        case paddle18, xiaomi, qari, altslateIndic, bdrcTibetan, sinhalaPali, banditHanja
+        case krakenMannheim, krakenCATMuSMedieval, krakenMcCATMuS, krakenRevCity, krakenBBAWGreek
+        case krakenMuharaf, krakenOpenITIPersian, krakenOpenITIOttoman, krakenQoruyoSyriac
+        case krakenMiDRASH, krakenBiblIA, krakenOldCyrillic, krakenSkoropis12, krakenPPOCRv6
+        case urduNastaliq
+        case honkokuOCR, suryaFidelEthiopic, mangaOCR
+        case tesseractCalfaArmenian, tesseractHebrew, tesseractYiddish
+        case tesseractJavanese, tesseractIndonesian, tesseractLatin
+        case indraFull12
+        case graniteDoclingV2
+
+        public var batchReader: Bool { self == .qwen9 || self == .qwenVL || self == .lightOn }
+    }
+
+    private static let bytesPerMB = 1_000_000
+    public let installedBytes: Int
+    public let downloadBytes: Int
+    public var installedMB: Int { Self.roundUpToMB(installedBytes) }
+    public var downloadMB: Int { Self.roundUpToMB(downloadBytes) }
+    public let downloads: [Model]
+    public let selected: Set<Model>
+    public let primaryReader: Model?
+    public let wantsHistoricalOCR: Bool
+
+    public init(budgetMB: Int, enabled: Set<Capability>, sizes: [Model: Int], installed: Set<Model>,
+                downloading: Set<Model> = [], rankedReaders: [Model]? = nil,
+                restrictedReaders: Set<Model> = []) {
+        self.init(budgetBytes: max(0, budgetMB) * Self.bytesPerMB, enabled: enabled,
+                  sizes: sizes.mapValues { max(0, $0) * Self.bytesPerMB },
+                  installed: installed, downloading: downloading, rankedReaders: rankedReaders,
+                  restrictedReaders: restrictedReaders)
+    }
+
+    public init(budgetBytes: Int, enabled: Set<Capability>, sizes: [Model: Int], installed: Set<Model>,
+                downloading: Set<Model> = [], rankedReaders: [Model]? = nil,
+                restrictedReaders: Set<Model> = []) {
+        let existing = installed.reduce(0) { $0 + max(0, sizes[$1] ?? 0) }
+        // A download started earlier still consumes its reservation, even if its
+        // capability is now unchecked. Never offer it twice or count it as installed.
+        var models = installed.union(downloading)
+        let reserved = models.reduce(0) { $0 + max(0, sizes[$1] ?? 0) }
+        var remaining = max(0, max(0, budgetBytes) - reserved)
+        var queue: [Model] = []
+
+        @discardableResult
+        func include(_ model: Model) -> Bool {
+            if models.contains(model) { return true }
+            guard let size = sizes[model], size > 0, size <= remaining else { return false }
+            remaining -= size
+            models.insert(model)
+            queue.append(model)
+            return true
+        }
+
+        // See the Settings Handbook. Buy distinct capabilities before a second reader.
+        // The 8B is both an image specialist and a batch reader. The 9B has no validated
+        // item-field route. Ovis can only be chosen for individual photos.
+        if enabled.contains(.newspapers) { include(.layout) }
+        var primary: Model?
+        if enabled.contains(.reading), let rankedReaders {
+            primary = rankedReaders.first(where: include)
+        }
+        if enabled.contains(.dates) { include(.qwenVL) }
+        if rankedReaders == nil, enabled.contains(.reading), !models.contains(where: \.batchReader) {
+            for reader in [Model.qwen9, .qwenVL, .lightOn] {
+                if include(reader) { break }
+            }
+        }
+        for capability in Capability.allCases where enabled.contains(capability) {
+            if let model = capability.manualModel { include(model) }
+        }
+        if enabled.contains(.breaks) { include(.segmenter) }
+        // The text pass decides its own document kind. It still supplies publication
+        // dates when the image model is unavailable (ItemFieldPolicy.macFields).
+        if enabled.contains(.dates) { include(.publication) }
+        if enabled.contains(.labels) { include(.gemma) }
+        if enabled.contains(.reading), let rankedReaders {
+            if enabled.contains(.alternatives) {
+                // A restricted reader can be picked as primary and go through download consent.
+                for reader in rankedReaders where !restrictedReaders.contains(reader) { include(reader) }
+            }
+        } else if enabled.contains(.reading) {
+            if !models.contains(where: \.batchReader) { include(.ovis) }
+            else if enabled.contains(.alternatives) {
+                for reader in [Model.ovis, .lightOn, .qwen9, .qwenVL] { include(reader) }
+            }
+        }
+        installedBytes = existing
+        downloads = queue
+        selected = models
+        primaryReader = primary
+        wantsHistoricalOCR = enabled.contains(.historicalOCR)
+        downloadBytes = queue.reduce(0) { $0 + (sizes[$1] ?? 0) }
+    }
+
+    private static func roundUpToMB(_ bytes: Int) -> Int {
+        let (whole, partial) = bytes.quotientAndRemainder(dividingBy: bytesPerMB)
+        return whole + (partial == 0 ? 0 : 1)
+    }
+}
+
+/// One transfer, measured against the same decimal size estimate as the planner.
+/// The shared software step has no byte count yet.
+public struct LocalModelProgress: Equatable, Sendable {
+    public let fraction: Double?
+    public let remainingMB: Int
+
+    public init(totalMB: Int, fraction: Double?) {
+        let share = fraction.map { min(1, max(0, $0)) }
+        self.fraction = share
+        let size = max(0, totalMB)
+        remainingMB = size - Int(Double(size) * (share ?? 0))
+    }
+}

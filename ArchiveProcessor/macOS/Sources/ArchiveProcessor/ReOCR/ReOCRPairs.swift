@@ -1,0 +1,132 @@
+import ArchiveCore
+import Foundation
+import PDFKit
+
+// MARK: - Improve OCR: which pages may be read again, and their new text pages (W44.reocr-processor)
+
+/// Recognizes suite pairs and searchable pages. Every other page can receive searchable text on the page itself.
+enum ReOCRPairs {
+    typealias Pair = ImproveOCRPageLayout.Pair
+
+    enum Refusal: Error, Equatable, CustomStringConvertible {
+        case unreadable
+        case locked
+        case signed
+        case noReading(page: Int, String)
+        case pageNotMade(page: Int)
+        case layerNotMade(page: Int)
+        case headerNotKept(page: Int, String)
+
+        var description: String {
+            switch self {
+            case .unreadable: "the file does not open as a PDF"
+            case .locked: "the file is encrypted"
+            case .signed: "the file carries a digital signature"
+            case .noReading(let p, let why): "page \(p + 1) was not read: \(why)"
+            case .layerNotMade(let p): "the new searchable text for page \(p + 1) could not be written and read back"
+            case .pageNotMade(let p): "the new text page for page \(p + 1) could not be made"
+            case .headerNotKept(let p, let what): "the new text page for page \(p + 1) would change its \(what)"
+            }
+        }
+    }
+
+    static func validate(_ data: Data) -> Result<[Pair], Refusal> {
+        guard let doc = PDFDocument(data: data) else { return .failure(.unreadable) }
+        if doc.isEncrypted || doc.isLocked { return .failure(.locked) }
+        switch ReOCRIncrementalWriter.eligibility(of: data) {
+        case .success: break
+        case .failure(.encrypted): return .failure(.locked)
+        case .failure(.signed): return .failure(.signed)
+        case .failure: return .failure(.unreadable)
+        }
+        guard let targets = ImproveOCRPageLayout.targets(in: doc) else { return .failure(.unreadable) }
+        return .success(targets)
+    }
+
+    /// The classification a header line names, by the display name `makeTextPage` writes.
+    static func classification(_ display: String) -> DocumentClassification? {
+        [DocumentClassification.boxLabel, .folderLabel, .documentStart, .documentContinuation]
+            .first { $0.displayName == display }
+    }
+
+    static func readingText(_ result: OCRResult, page: Int) throws -> String {
+        if let code = result.errorCode { throw Refusal.noReading(page: page, result.errorMessage ?? code) }
+        guard let text = result.text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw Refusal.noReading(page: page, "the reader returned no text")
+        }
+        return text
+    }
+
+    struct Replacement: Sendable {
+        let page: Data
+        let carriedHeader: String
+        let header: PDFPageHeader
+    }
+
+    /// The new text page for `pair` carries pure OCR body text (no burned-in header; W52.pdf-drop-burned-in-header)
+    /// while `carriedHeader` holds its updated XMP provenance header (keeping original filename, classification,
+    /// source dates, item fields, and image straightening; replacing reader provenance, processing date, and `kind`).
+    /// `result` is the reading of this pair's image page; its own classification is not used, since the classification
+    /// belongs to segmentation, not to this re-read. A failed, refused, cut-off or empty reading is never made into a
+    /// page: the old text stays.
+    static func replacement(for pair: Pair, result: OCRResult, model: LLMModel, kind: OCRPageKind?,
+                            textColumns: Int = 1,
+                            gatewayDisplayName: String? = nil, localAgentDisplayName: String? = nil,
+                            localAgentModelName: String? = nil) throws -> Replacement {
+        guard !pair.isSearchable, let old = pair.header else { throw Refusal.pageNotMade(page: pair.textIndex) }
+        let text = try readingText(result, page: pair.textIndex)
+        let kept = OCRResult(text: text, classification: old.classification.flatMap(classification),
+                             rotationDegrees: result.rotationDegrees, errorMessage: result.errorMessage,
+                             errorCode: result.errorCode, secondReader: result.secondReader,
+                             pageReader: result.pageReader, imported: result.imported)
+        let dates = PDFSourceDates(documentDate: old.documentDate, sentWith: old.sentWith,
+                                   dateEvidence: old.dateEvidence, itemFields: old.itemFields)
+        // PDFKit reads a wrapped or underscore-split filename back as several lines; the written name never holds a
+        // line break (`headerBlock` turns control characters into spaces), so the lines join with nothing between.
+        let filename = old.originalFilename?.replacingOccurrences(of: "\n", with: "")
+        let cols = SessionProcessingConfig.clampTextColumns(textColumns)
+        let generator = PDFGenerator()
+        let carriedHeader = generator.headerBlock(result: kept, model: model, originalFileName: filename,
+                                                  gatewayDisplayName: gatewayDisplayName,
+                                                  localAgentDisplayName: localAgentDisplayName,
+                                                  localAgentModelName: localAgentModelName,
+                                                  sourceDates: dates.isEmpty ? nil : dates, pageKind: kind,
+                                                  straightenedDegrees: old.straightenedDegrees).carried
+        guard let page = generator.textPageData(result: kept, model: model, originalFileName: filename,
+                                                gatewayDisplayName: gatewayDisplayName,
+                                                localAgentDisplayName: localAgentDisplayName,
+                                                localAgentModelName: localAgentModelName,
+                                                textColumns: cols,
+                                                sourceDates: dates.isEmpty ? nil : dates, pageKind: kind,
+                                                straightenedDegrees: old.straightenedDegrees) else {
+            throw Refusal.pageNotMade(page: pair.textIndex)
+        }
+        // The kept lines must read back from the XMP header exactly as the old page's did.
+        guard let made = PDFDocument(data: page)?.page(at: 0),
+              !(made.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let h = PDFHeaderParser.parse(carriedHeader).header else {
+            throw Refusal.pageNotMade(page: pair.textIndex)
+        }
+        let expectedFilename = filename.map(PDFGenerator.headerFileName)
+        if h.originalFilename != expectedFilename { throw Refusal.headerNotKept(page: pair.textIndex, "original filename") }
+        if h.classification != old.classification { throw Refusal.headerNotKept(page: pair.textIndex, "classification") }
+        if h.documentDate != old.documentDate || h.sentWith != old.sentWith || h.dateEvidence != old.dateEvidence {
+            throw Refusal.headerNotKept(page: pair.textIndex, "document dates")
+        }
+        if h.straightenedDegrees != old.straightenedDegrees {
+            throw Refusal.headerNotKept(page: pair.textIndex, "image straightening")
+        }
+        if h.itemFields != old.itemFields { throw Refusal.headerNotKept(page: pair.textIndex, "item fields") }
+        if let kind, h.kind != kind { throw Refusal.headerNotKept(page: pair.textIndex, "kind") }
+        return Replacement(page: page, carriedHeader: carriedHeader, header: h)
+    }
+
+    static func replacementPage(for pair: Pair, result: OCRResult, model: LLMModel, kind: OCRPageKind?,
+                                textColumns: Int = 1,
+                                gatewayDisplayName: String? = nil, localAgentDisplayName: String? = nil,
+                                localAgentModelName: String? = nil) throws -> Data {
+        try replacement(for: pair, result: result, model: model, kind: kind, textColumns: textColumns,
+                        gatewayDisplayName: gatewayDisplayName, localAgentDisplayName: localAgentDisplayName,
+                        localAgentModelName: localAgentModelName).page
+    }
+}

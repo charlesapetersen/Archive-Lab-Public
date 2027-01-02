@@ -17,13 +17,15 @@ drive. The sample includes the Library of Congress credits.
 
 ## 1. Make a searchable PDF in Archive Processor
 
-1. Open **Archive Processor**. In **Setup Wizard**, choose **Printed pages**, enter **1** page
-   and set **Most to spend** to **0**. The wizard shows a live reading plan and estimate based on
-   your material, language, script, and preferred balance of accuracy, cost, and time. Choose
-   **Local AI on this Mac** and confirm the download if needed. Wait for installation before
-   processing. Choose **Skip features**.
-   For other materials — including how to choose between Gemini Helium and Hydrogen on the
-   Antigravity (`agy`) route — see [Reading Historical Sources with AI](HISTORICAL_OCR_GUIDE.md).
+1. Open **Archive Processor**. In **Setup Wizard**, choose **Archive Reader** and select
+   **Practice Archive** as the output folder on **Where Will You Read These Files?**, continue past
+   **Dates, Languages & Scripts**, and on **Your Materials** choose **Printed pages** and enter
+   **1** page. On **Budget, Time & Priority**, turn on **Keep pages on this Mac**. On **Recommended
+   Setup**, choose **Local AI on this Mac**, continue through **Storage & Connections**, and on
+   **Features** choose **Download & skip features** (or **Skip features** if no download is
+   needed). Wait for installation before processing.
+   For help choosing a reader across scripts, handwriting, newspapers, and historical materials,
+   see [Reading Historical Sources with AI](HISTORICAL_OCR_GUIDE.md).
    For books or articles that are already PDFs (for example, headed to Zotero), switch the main
    window to **Scanned PDFs** instead.
 2. In **Process Files**, click **Add Files…** and open **01 Gettysburg Address - printed
@@ -32,11 +34,12 @@ drive. The sample includes the Library of Congress credits.
 3. Click **Start**. Wait for the run to finish. If Processor says the broadside’s rotation is
    unsure, you can still open the PDF. The scan is already upright. Keep the PDF and its matching
    `.pdf.archivesuite.json` file together — that companion file holds the PDF’s catalogue
-   information and powers Catalogue Mode in Reader. Processor also keeps untouched originals in
-   `Preservation/` (plus a copy beside the PDF when **Keep untouched originals** is on).
+   information and powers Catalogue Mode in Reader. When **Keep untouched originals** is on,
+   Processor also keeps exact copies of the originals in `Preservation/`.
 
-If you’ve used Processor before, check **Settings ▸ Processing** first. Select **Apple Vision (on
-this Mac)** as the **Reader**, leave **Use a cloud model for the text-only steps** off and set
+If you’ve used Processor before, check **Settings ▸ Processing** first. Select a built-in local
+reader such as **Indra Tiny — printed Latin (on this Mac)** or **Apple Vision (on this Mac)** as
+the **Reader**, leave **Use a cloud model for the text-only steps** off (if shown) and set
 **Tagging mode** to **No tagging**. If Start asks you to turn off **Collection ID**, use the
 button beside that message.
 

@@ -192,14 +192,14 @@ th[aria-sort=descending] button::after { content: " ↓"; }
 .we-matrix td { vertical-align: top; min-width: 148px; }
 .we-cell { display: flex; flex-wrap: wrap; gap: 5px; }
 .we-badge { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--dark-tan); padding: 3px 7px; font: 600 .74rem/1.2 var(--mono); background: var(--surface); color: var(--ink); cursor: pointer; text-align: left; }
-.we-badge.local_ready { background: rgba(34,159,226,.16); border-color: var(--blue); }
+.we-badge.local_ready { background: rgba(34,159,226,.16); border-color: var(--dark-blue); }
 .we-badge.cloud_leads { background: rgba(206,79,37,.13); border-color: var(--orange); }
 .we-badge.awaiting_local { background: rgba(154,85,18,.14); border-color: #9a5512; }
 .we-badge.both_struggle { background: rgba(180,35,24,.18); border-color: #b42318; }
 .we-badge.gap { background: transparent; border-style: dashed; color: var(--dim); }
 .we-badge[aria-pressed="true"] { outline: 2px solid var(--orange); outline-offset: 1px; }
 .we-tag { display: inline-block; padding: 2px 7px; font: 700 .7rem/1.2 var(--sans); text-transform: uppercase; letter-spacing: .04em; border: 1px solid var(--dark-tan); white-space: nowrap; }
-.we-tag.local_ready { background: rgba(34,159,226,.16); border-color: var(--blue); }
+.we-tag.local_ready { background: rgba(34,159,226,.16); border-color: var(--dark-blue); }
 .we-tag.cloud_leads { background: rgba(206,79,37,.13); border-color: var(--orange); }
 .we-tag.awaiting_local { background: rgba(154,85,18,.14); border-color: #9a5512; }
 .we-tag.both_struggle { background: rgba(180,35,24,.18); border-color: #b42318; }
@@ -441,7 +441,6 @@ footer a:hover, footer a:focus-visible, .methods-item > summary:hover { color: v
     <h2 id="method-title">Methodology &amp; Honest Limitations</h2>
     <div class="methods">
       <details class="methods-item" open><summary>How we score reading accuracy</summary><p>We count the character edits needed to match the reference and divide by the length of the longer text. Reading accuracy subtracts that share from 100% and averages the page scores. The formal name is Normalized Edit Similarity (NES).</p></details>
-      <details class="methods-item" open><summary>OvisOCR3 image-limit fallback</summary><p>OvisOCR3 runs uncapped by default. For extension pages exceeding 2880&times;2880 pixels (8,294,400 px) that errored or hit the output-token cap on the initial uncapped run, we apply a single retry with <code>max_pixels=8294400</code> (Option&nbsp;C, 2026-12-24; 718 pages across 40 strata: 107 errors and 611 caps &rarr; 315 ok, 403 cap, 0 errors; strict NES +21.99&nbsp;pp overall on the retried subset). Original uncapped figures are retained in each updated report JSON under <code>uncapped_baseline</code>.</p></details>
       <details class="methods-item" open><summary>When a small lead is a tie</summary><p>We count a difference as a tie if it’s smaller than twice the larger change seen on repeat readings, or if the 95% uncertainty range for the difference on the same pages includes zero. When a reader was tested once, we use repeat results from a comparable tool. Results on small groups of pages can vary more.</p><p id="rerun-note"></p></details>
       <details class="methods-item" open><summary>What the prices cover</summary><p>Costs are in US dollars per 1,000 pages unless stated otherwise. An API is a service that receives images and returns text. Its prices use recorded charges or published rates applied to measured use. “Same model at OpenRouter rates” is what the service would have charged for the open-weight model, which you can also download and run yourself.</p><p id="gpu-method"></p><p>Rental estimates cover machine time. Actual bills can vary with the vendor, hardware and setup time. A free Mac reading still requires a Mac. Discount points show recorded bulk rates where available. On the price charts, moving from $1 to $2 covers the same distance as moving from $5 to $10.</p></details>
       <details class="methods-item" open><summary>How the transcripts were checked</summary><p>Claude Opus 5.5 and Gemini 3.8 Flash drafted transcripts of the reading-room photographs. A person resolved differences and reviewed a sample of words the tools agreed on without seeing which reader supplied each version. Undetected errors may still favor the drafting tools.</p><p>Published extension strata use independently published human transcriptions under a two-tier Hybrid rule: <strong>Tier 1</strong> (peer-reviewed dataset papers, editions with a named scholarly editor, reviewed institutional or two-contributor portals, and Wikisource Validated level-4 pages) and <strong>Tier 2</strong> (Wikisource single-proofreader Proofread level-3 pages, mixed proofread/validated strata, and human-edited obscure-script editions lacking documented review — disclosed per stratum).</p><p id="bias-note"></p></details>
@@ -775,7 +774,9 @@ function drawRank(focusKey) {
   });
   const matches = modelRows.filter(row => row.name.toLowerCase().includes(query) &&
     (filter === "all" || filter === row.panel || (filter === "gpu" && row.panel === "cluster")));
-  if (!showCompleted && sort.key === "completedAccuracy") Object.assign(sort, {key: "accuracy", direction: "descending"});
+  if (!showCompleted && ["completedAccuracy", "wordF1"].includes(sort.key)) {
+    Object.assign(sort, {key: "accuracy", direction: "descending"});
+  }
   matches.sort((a, b) => {
     if (a.prior_ocr_truth !== b.prior_ocr_truth) return a.prior_ocr_truth ? 1 : -1;
     const x = a[sort.key], y = b[sort.key];
@@ -927,12 +928,14 @@ function drawCascades() {
 showTable("budgets", [
   ["Budget", row => dollars(row.budget), true], ["Rule", row => familyNames[row.family] ?? row.family],
   ["On the half used to pick the rule", row => pct(row.split_in, 2), true], ["On the other half", row => pct(row.split_out, 2), true],
+  ["Splits with an affordable rule", row => fraction(row.split_folds, difficulty.split_repeats), true],
 ], cascades.budgets.flatMap(row => Object.entries(row.families).map(([family, score]) =>
   ({...score, family, budget: row.budget}))), {className: "limit", label: "Two-step results on separate halves"});
-get("flag-note").textContent = `Each row shows the best clue for spotting a completed page that scored under ${difficulty.wrong_bar}%. The last column shows how many weak pages were found in the first 20 flagged.`;
+get("flag-note").textContent = `Each row shows the best clue for spotting a completed page that scored under ${difficulty.wrong_bar}%. The last column shows how many weak pages fell in the top fifth of pages where the clue could be measured.`;
 showTable("flags", [
   ["Reader", row => row.name], ["Clue", row => row.signal], ["Reliability at spotting weak pages (0.50 = guessing, 1.00 = perfect)", row => number(row.auc, 3), true],
-  ["Weak pages found / total", row => fraction(row.caught_at_20, row.wrong), true],
+  ["Pages with clue", row => fraction(row.signal_pages, row.answered), true],
+  ["Weak pages found / measured", row => fraction(row.caught_at_20, row.signal_weak_pages), true],
 ], difficulty.flags, {className: "limit", label: "Signals for low accuracy"});
 
 const lessons = data.practical_lessons;

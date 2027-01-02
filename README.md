@@ -8,128 +8,222 @@ of thousands of scanned pages.
 |-----|------|------|
 | **Archive Processor** | *Capture · OCR · Tag* | Import scans or capture with the Android and iPhone companions, or switch to **Scanned PDFs** mode for books and articles headed for Zotero. Read pages with Apple Vision, downloadable models on your Mac, or a cloud model using your own key. File searchable or image-plus-text PDFs with `.archivesuite.json` catalogue companions (or clean standalone searchable PDFs / extracted text in Scanned PDFs mode). |
 | **Archive Reader** | *Find · Read · Triage* | Browse PDFs directly from your archive folder. Search OCR text, filter by subject or date, read the scan alongside its text, and update catalogue fields such as quality and read state. |
-| **Archive Notebook** | *Note · Extract · Cite* | Provenance-first Markdown note-taking (`.archivenotes` libraries backed by a local SQLite FTS5 index) from the documents you read: notes and extracts keep **durable links** back to the exact source page (surviving moves), Zotero references, folders, smart folders, replication, and full-text search. |
+| **Archive Notebook** | *Note · Extract · Cite* | Provenance‑first Markdown note‑taking (`.archivenotes` libraries backed by a local SQLite FTS5 index) from the documents you read: notes and extracts keep **durable links** back to the exact source page (surviving moves), Zotero references, folders / smart folders / replication, and full‑text search — designed for 100k notes / 2M words. |
 
-Each app runs on its own or together as a suite. Processor files each archival PDF alongside a
-`.archivesuite.json` catalogue companion holding its subjects, dates, and archive fields; Reader
-edits those fields in the companion; Notebook cites exact source pages via Reader’s durable links
-while storing note metadata in Markdown. Keep each PDF and its `.archivesuite.json` file together
-when copying or backing up an archive.
+You can run each app on its own. Processor files each PDF with a catalogue companion that holds
+its subjects, dates, and other archive fields. Reader edits those fields in the companion. Notes uses
+Reader’s durable links to cite the exact source page and stores its own metadata in the Markdown
+note. Keep each PDF and its `.archivesuite.json` file together when copying or backing up an archive.
+The shared contracts are documented in [`SPEC/tag-format.md`](SPEC/tag-format.md) and
+[`SPEC/catalogue.md`](SPEC/catalogue.md).
+
+```
+   Archive Processor                         Archive Reader                        Archive Notebook
+   ┌───────────────────┐   archival PDFs    ┌───────────────────┐   durable links  ┌───────────────────┐
+   │ capture / import  │   + catalogue      │ find (folder walk)│  ──────────────▶ │ Markdown notes    │
+   │ OCR (Vision / MLX │  ───────────────▶  │ read (image+OCR)  │   (archivereader │ extracts & quotes │
+   │ / API gateways)   │    companions      │ triage / filter   │    source URIs)  │ Zotero & search   │
+   │ tag & classify    │                    │ edit safely       │                  │                   │
+   └───────────────────┘                    └───────────────────┘                  └───────────────────┘
+```
 
 ## Install
 
-The macOS apps require an **Apple silicon Mac (M1 or later)** with **macOS 14 Sonoma or later**.
-Public downloads are distributed via the
-[Releases page](https://github.com/charlesapetersen/Archive-Lab-Public/releases).
+The 1.0 Mac apps require an **Apple silicon Mac (M1 or later)** with **macOS 14 Sonoma or later**.
+The first distribution is a closed beta. Use the builds shared by the beta organizer. Public
+downloads, public documentation, the aggregate ArchiveOCRBench site, and the open
+`ArchiveOCR-Dev v1.0` harness live in the public repository
+[`charlesapetersen/Archive-Lab-Public`](https://github.com/charlesapetersen/Archive-Lab-Public)
+([Releases page](https://github.com/charlesapetersen/Archive-Lab-Public/releases)); the private engineering repository is kept private to protect benchmark longevity.
+During release preparation you can also [build from source](#build-from-source).
 
 - **Mac.** Open the Apple-notarized Archive Lab DMG and drag **Archive Processor**, **Archive
-  Reader**, and **Archive Notebook** to **Applications**. Each app’s third-party notices are under
-  `Contents/Resources/ThirdParty` inside its package.
-- **Android.** On an Android 8.0 or later phone, install the signed Archive Capture APK attached to
-  the release.
-- **iPhone.** On an iPhone running iOS 17 or later, install Archive Capture through the release’s
-  TestFlight invitation.
+  Reader**, and **Archive Notebook** to **Applications**.
+  Each app’s third-party notices are under `Contents/Resources/ThirdParty` inside its package.
+- **Android.** On an Android 8.0 or later phone, open the signed Archive Capture APK from the suite
+  release and follow Android’s install prompt. [Android instructions](ArchiveProcessor/ArchiveCapture/README.md)
+- **iPhone.** On an iPhone running iOS 17 or later, install TestFlight, open your Archive Capture
+  invitation, and tap **Install**. [iPhone instructions](ArchiveProcessor/ArchiveCaptureiOS/README.md)
 
-In any macOS app, choose **Help ▸ Check for Updates…** to check on demand for a newer public release.
-The check sends a plain public GitHub request with no account, cookies, or installed version.
+In any macOS app, choose **Help ▸ Check for Updates…** to look for a newer
+Archive Lab release. The check runs on demand and sends a public GitHub
+request with no account, cookies, or installed version. Stable builds look for
+stable releases. Beta and release-candidate builds can also find published
+previews. If an update is available, you can open its release page in your browser.
 
-## Documentation
+The [five-minute Quick Start](docs/QUICK_START.md) uses a small Library of Congress sample
+to make a searchable PDF, open it in Reader and cite it in Notes.
+The [showcase mini-archives](docs/showcase-mini-archives/README.md) add Civil War correspondence,
+French constitutional dates, and a footnoted historical essay with a starter Notes library.
+For help choosing a reader for historical print, handwriting, newspapers, tables, or non-Latin
+scripts, see [Reading Historical Sources with AI](docs/HISTORICAL_OCR_GUIDE.md).
 
-- [Five-minute Quick Start](docs/QUICK_START.md) — uses a small Library of Congress sample
-  ([`docs/sample-mini-archive.zip`](docs/sample-mini-archive.zip)) to create a searchable PDF, open
-  it in Reader, and cite it in Notebook.
-- [Reading Historical Sources with AI](docs/HISTORICAL_OCR_GUIDE.md) — guidance for choosing an OCR
-  reader for historical print, handwriting, newspapers, tables, and non-Latin scripts.
-- [Archive Processor Reference](ArchiveProcessor/REFERENCE.md) — settings handbook, advisor rules,
-  reading figures, image correction, local model benchmarks, document-break figures, dates and names,
-  and processing stages.
+## Bring an existing archive
 
-## ArchiveOCRBench
+Reader can browse legacy Finder-tagged folders. To adopt those tags into a catalogue, use the
+source checkout’s adoption tool to review a proposed catalogue and file copies into a separate
+archive. The import is one-way and preserves the originals. Future catalogue edits live in the
+companions. [Legacy Finder-tag adoption](SPEC/adoption.md)
 
-This public repository hosts three evaluation artifacts for **ArchiveOCRBench** and
-**`ArchiveOCR-Index v1.0`**:
+See the [Personal Repository Migration Kit specification](SPEC/migration-kit.md) for the
+documented archive-migration workflow.
 
-### 1. Public Aggregate Benchmark Site (`ArchiveOCRBench/public/`)
+## Archive Lab with an agent
 
-Static HTML site reporting aggregate measurements and selected openly licensed visual sample
-previews (no private evaluation corpus images or transcripts):
+Download the optional `ArchiveLab-Agent-Tools-<version>.zip` beside the DMG and unzip it.
+The local `archivelab` command searches PDFs, stored OCR, notes, and extracts and returns page
+numbers and source links when available. Start by granting only folders you want the client to
+read. See the [CLI grant instructions](packages/ArchiveSuiteCLI/README.md#archive-lab-cli).
+The server runs on your Mac. Your agent client can send returned material to its model provider.
 
-- [Study I: Reading-Room Photographs](ArchiveOCRBench/public/index.html)
-- [Study II: Global Scripts & Eras (Breadth Reading Study)](ArchiveOCRBench/public/global.html)
-- [Study III: 15-Collection Model Comparison](ArchiveOCRBench/public/collections.html)
-- [Appendix: Specialized Studies](ArchiveOCRBench/public/appendix.html)
+**Host-shell agents.** Copy `archivelab` from the extracted **Agent Tools** folder to a stable location
+on your `PATH`, or [build it from source](packages/ArchiveSuiteCLI/README.md). Copy the
+[`archive-lab` Skill folder](packages/ArchiveSuiteCLI/skills/archive-lab) to your client's skill
+directory to teach the agent how to search and cite from the command line. To register the same
+command as a read-only MCP server, run the setup command for your client.
 
-### 2. Open Validation Harness (`ArchiveOCR-Dev v1.0`)
+| Client | MCP setup command | Personal Skill directory |
+|---|---|---|
+| Claude Code | `archivelab setup claude-code` | `~/.claude/skills/` |
+| Codex | `archivelab setup codex` | `~/.agents/skills/` |
+| Antigravity | `archivelab setup antigravity` | `~/.gemini/config/skills/` |
+| Cursor | `archivelab setup cursor` | `~/.cursor/skills/` |
 
-[`ArchiveOCRBench/dev_harness/`](ArchiveOCRBench/dev_harness/README.md) is a standalone,
-stdlib-only public validation pack for **`ArchiveOCR-Index v1.0`**:
+Close Cursor or Antigravity before editing their settings with the helper. Claude Code and Codex
+setup use their respective command-line clients on your `PATH`. Add `--print` to preview the
+registration or configure it by hand. Restart the client and give the agent the relevant scope
+IDs from `archivelab config show`. See [Claude Code MCP](https://code.claude.com/docs/en/mcp),
+[Codex MCP](https://developers.openai.com/codex/mcp), [Antigravity MCP](https://antigravity.google/docs/ide-mcp),
+and [Cursor MCP](https://cursor.com/docs/mcp).
 
-- **120-page dev manifest** (`dev_manifest.json`): 2 independent openly licensed sources × 10 pages
-  across all 6 document categories (Historical Print & Complex Layout, Degraded & Microfilm Sources,
-  Tables & Ledgers, Historical Handwriting & Cursive, Pre-Modern Paleography, and Underrepresented
-  Languages & Scripts). Strictly CC0, CC-BY, or Public Domain sources with SHA-256 archive pins.
-- **Frozen canonical prompts** (`canonical_prompts.json`): immutable plain-text and restricted-HTML
-  table prompt bundles and SHA-256 hashes.
-- **Conformance fixtures** (`unicode_fixtures.json`, `table_fixtures.json`): portable Unicode
-  normalization / grapheme-cluster NES tests and all 6 mandatory numerical table-scoring fixtures.
-- **Standalone fetch & evaluation tools** (`fetch_dev.py`, `evaluate_dev.py`, `scoring/`): zero
-  external dependencies required (optional `regex` used automatically if installed).
+**Claude Desktop and Cowork.** Open `ArchiveLab.mcpb` from **Agent Tools**, or drag it into
+Claude Desktop's extension manager. Select already-granted archive roots and optionally a
+`.archivenotes` library in the extension settings. Leave unused entries blank. Keep **Read-only
+access** enabled. The selection limits what the extension shares from your grants. Use
+**Additional excluded folders** for a JSON array such as `["Private"]` when that directory exists
+in every selected root. Your CLI exclusions also apply. Restart the extension after changing its
+settings and ask for the scope list at `archivelab://scopes`, or provide a selected scope ID from
+`archivelab config show`. Use a local Desktop session with extensions enabled.
+[Claude Desktop extensions](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)
+· [Cowork and local connectors](https://support.claude.com/en/articles/15520349-use-claude-cowork-on-web-desktop-and-mobile).
 
-Run the complete offline test suite from the repository root:
+If you used the previous beta’s Agent Tools, remove the old server registration or Desktop
+extension from your client before installing this version. The CLI still reads your existing grants.
 
-```bash
-python3 -m unittest discover -s ArchiveOCRBench/dev_harness -p "test_*.py" -v
-```
+**Build the Agent Tools folder from source.** Install the official packager with
+`npm install -g @anthropic-ai/mcpb@2.1.2`, then run
+`release/build-agent-tools.sh 1.0.0 /path/to/agent-tools` in a worktree. The builder stages a
+universal macOS executable, the signed extension, the Skill, and license notices. Its default
+local signing identity and PEM files come from `ops/setup-signing-cert.sh`. With a Developer ID
+`SIGN_IDENTITY`, set `MCPB_SIGN_CERT`, `MCPB_SIGN_KEY`, `MCPB_SIGN_INTERMEDIATE`, and
+`MCPB_SIGN_CA_BUNDLE` as described in the release checklist.
+The release builder submits the Agent Tools ZIP to Apple so Gatekeeper can find the CLI’s
+notarization ticket online. [MCPB packaging and signing](https://github.com/modelcontextprotocol/mcpb/blob/main/CLI.md).
 
-### 3. Contamination-Control Architecture (`ArchiveOCR-Index v1.0`)
+## The irreplaceable-files guarantee
 
-To preserve evaluation integrity against training-data contamination and benchmark overfitting:
-
-- **Offline evaluation & rotation bank.** The exact frozen `ArchiveOCR-Index v1.0` evaluation
-  manifest and the private validation/rotation bank are stored strictly offline outside this public
-  repository. Neither holds source overlaps with `ArchiveOCR-Dev v1.0`.
-- **Published SHA-256 freeze digests.** Cryptographic SHA-256 digests of the frozen evaluation
-  manifest, canonical prompt contract, and curated validation archives are recorded at freeze time
-  for independent integrity verification without disclosing holdout identities.
-- **Confidential reviewer access.** Full manifest details and evaluation artifacts are available
-  under confidentiality to **Epoch Benchmark Reviews / ECI** reviewers for independent verification
-  and audit.
-- **Optional disjointness checks.** `ArchiveOCRBench/dev_harness/fetch_dev.py` accepts
-  caller-supplied holdout lists (`--holdout-ids-file`, `--ext-manifest`, `--strata-meta`) so
-  evaluators can verify strict work, URL, cluster, and SHA-256 disjointness locally without
-  embedding private identifiers in the public harness.
+Archive Reader preserves the original PDFs and images in place. Catalogue metadata edits go to
+separate records, and Notes edits its own library. Reader’s legacy Finder-tag mode still allows
+deliberate edits to existing tagged archives. [Catalogue saves and recovery](SPEC/catalogue.md#guarded-local-saves-and-recovery)
 
 ## Repository layout
 
+This is a **monorepo** — one clone, one place to maintain all three apps.
+
 ```
 Archive-Lab-Public/
-├── README.md                         ← you are here
-├── docs/
-│   ├── QUICK_START.md                ← five-minute walkthrough
-│   ├── HISTORICAL_OCR_GUIDE.md       ← choosing a reader for historical sources
-│   └── sample-mini-archive.zip       ← Library of Congress practice sample
-├── ArchiveProcessor/
-│   └── REFERENCE.md                  ← Archive Processor handbook & reference
-└── ArchiveOCRBench/
-    ├── public/                       ← static aggregate benchmark site
-    └── dev_harness/                  ← standalone ArchiveOCR-Dev v1.0 harness
-        ├── README.md
-        ├── dev_manifest.json
-        ├── canonical_prompts.json
-        ├── unicode_fixtures.json
-        ├── table_fixtures.json
-        ├── fetch_dev.py
-        ├── evaluate_dev.py
-        ├── test_dev_harness.py
-        └── scoring/                  ← stdlib-only prompt contract & table scorer
-            ├── __init__.py
-            ├── prompt_contract.py
-            ├── table_scorer.py
-            └── test_table_scorer.py
+├── README.md                  ← you are here
+├── SPEC/                       ← shared contracts (`tag-format.md`, `catalogue.md`, `containers.md`, …)
+├── packages/ArchiveCore/       ← shared Swift package (`ArchiveCore` + `ArchiveCoreUI`: tags, PDF, catalogue, links, containers)
+├── packages/VisionOCRKit/      ← local OCR / text-layer / layout / compression Swift package used by Processor
+├── packages/UITestSupport/     ← shared XCUITest layout, accessibility, and transient-UI harnesses
+├── ArchiveOCRBench/            ← aggregate benchmark site (`public/`) + `ArchiveOCR-Dev v1.0` (`dev_harness/`)
+├── launch.sh                   ← dispatcher: ./launch.sh reader | processor | notes
+├── ArchiveProcessor/           ← the Processor app (+ iOS & Android capture companions)
+├── ArchiveReader/              ← the Reader app
+└── ArchiveNotes/               ← the Notes app
 ```
 
-## Notes
+Each app keeps its own `README.md`, `launch.sh`, and `bootstrap.sh` inside its subdirectory. Start there for app‑specific detail:
+[Archive Processor](ArchiveProcessor/README.md) · [Archive Reader](ArchiveReader/README.md) ·
+[Archive Notebook](ArchiveNotes/README.md).
 
-This repository contains public documentation, release information, the aggregate benchmark site, and
-the open `ArchiveOCR-Dev v1.0` validation harness. Keep working archives and Notes libraries on a
-local disk and back them up together with their `.archivesuite.json` companion files.
+## Build from source
+
+Requires macOS 14+, Xcode 16+, and Homebrew tools:
+
+```bash
+brew install xcodegen jbig2enc qpdf                 # XcodeGen + Processor searchable-PDF compression tools
+./ops/setup-signing-cert.sh                         # one-time local code-signing cert (keeps TCC grants across rebuilds)
+./ArchiveProcessor/scripts/bootstrap-pdfium.sh --download   # pinned static PDFium for Archive Processor
+```
+
+All three apps use [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`project.yml` is authoritative;
+the `.xcodeproj` is generated and gitignored — run `xcodegen generate` after cloning). From the repo
+root:
+
+```bash
+./launch.sh reader                 # Archive Reader (Release)
+./launch.sh processor              # Archive Processor (Debug)
+./launch.sh notes                  # Archive Notebook (Debug)
+./launch.sh processor --release    # Archive Processor (Release)
+./launch.sh notes --release        # Archive Notebook (Release)
+```
+
+or per app: `cd ArchiveReader && ./bootstrap.sh && ./launch.sh`.
+
+Before the first Processor Release build in a checkout, prepare its PDF compression tools using the first
+two commands below. Each launcher builds the selected app if needed and opens it.
+
+### Build release apps locally
+
+On an Apple silicon Mac with CMake installed, prepare the Processor's pinned PDF compression
+tools and build any app in Release configuration:
+
+```bash
+brew install cmake
+./ArchiveProcessor/scripts/bootstrap-release-compression.sh
+./build.sh reader      # or: processor | notes
+```
+
+## Test from source
+
+Run the Swift package tests and the standalone `ArchiveOCR-Dev v1.0` harness tests:
+
+```bash
+swift test --package-path packages/ArchiveCore
+swift test --package-path packages/VisionOCRKit
+python3 -m unittest discover -s ArchiveOCRBench/dev_harness -p "test_*.py"
+```
+
+**Optional Drive relay for source builds.** Wi-Fi and USB work without a Google account. To build
+Archive Capture with Cloud mode enabled, configure an OAuth client for your companion app’s identity
+and signing setup. [Drive setup for source builds](ArchiveProcessor/ArchiveCapture/README-oauth.md)
+
+## ArchiveOCRBench
+
+This public repository includes two benchmark artifacts:
+
+- **Aggregate Benchmark Site ([`ArchiveOCRBench/public/`](ArchiveOCRBench/public/index.html))** —
+  static HTML reports (`index.html`, `collections.html`, `global.html`, `appendix.html`),
+  visualizations, and curated sample cards reporting aggregate model scores only.
+- **Standalone Dev Harness ([`ArchiveOCRBench/dev_harness/`](ArchiveOCRBench/dev_harness/README.md))** —
+  **`ArchiveOCR-Dev v1.0`**, a 120-page openly licensed (CC0 / CC-BY / PDM) development pack
+  spanning all six document categories (2 sources × 10 pages per category), with a stdlib-only
+  scorer in [`ArchiveOCRBench/dev_harness/scoring/`](ArchiveOCRBench/dev_harness/scoring/prompt_contract.py),
+  Unicode and table conformance fixtures, and offline SHA-256 verification.
+
+**Contamination control (ECI).** To protect benchmark longevity, frozen evaluation manifests and
+private validation/rotation pools are stored strictly offline outside this repository. Only aggregate
+scores and freeze SHA-256 digests are published here, with confidential access reserved for Epoch
+Benchmark Reviews evaluators under NDA/controlled-access terms.
+
+## Status and expectations
+
+Keep working archives and Notes libraries on a local disk and back them up with their companion
+files. Live Capture over Wi-Fi uses unencrypted HTTP. On an untrusted network, use a USB cable or
+the Google Drive relay where available. See the [Settings Handbook](ArchiveProcessor/REFERENCE.md#settings-handbook) and per-app READMEs for details.
+
+## Licence
+
+MIT — see [LICENSE](LICENSE).

@@ -1,0 +1,2188 @@
+import Combine
+import CryptoKit
+import Darwin
+import Foundation
+import os
+import ProcessorCore
+
+/// W49.proc-local-model-supervisor — the one owner of the models this app downloads and runs on the Mac. Everything
+/// that starts, keeps or stops such a model goes through it (`scripts/check-local-model-seam.sh` fails on a Python
+/// or MLX lifecycle anywhere else), so these hold for every caller at once:
+///
+/// - **One runtime.** uv, a pinned Python and a pinned mlx-vlm are installed once under `root`; each model adds only
+///   its pinned weights. `LocalModelWorker.py` serves whichever model the supervisor names.
+/// - **One large model resident.** A read for a model that is not loaded first stops the loaded one and waits for its
+///   process to exit before the next starts, so two large models are never in memory together. A model whose
+///   measured peak passes `memoryCeilingGB` is refused, and one read runs at a time.
+/// - **Keep-alive by context.** A loaded model stays `keepAliveLiveCapture` after its last read while a Live Capture
+///   session is receiving (a model load costs seconds on every label otherwise), `keepAliveIdle` when none is. Memory
+///   pressure unloads an idle model at once.
+/// - **Stage batching.** A stage that reads many pages with one model (`withStage`) keeps that model loaded between
+///   reads. Other models wait for the stage to end, though the stage itself can take an external server turn.
+@MainActor
+final class LocalModelSupervisor: ObservableObject {
+    struct PinnedFile: Hashable, Codable, Sendable {
+        let bytes: Int
+        let sha256: String
+        /// Optional pinned HTTPS download URL for non-Hugging Face packs (e.g. Zenodo `.mlmodel` / `.safetensors`).
+        let url: String?
+
+        init(bytes: Int, sha256: String, url: String? = nil) {
+            self.bytes = bytes
+            self.sha256 = sha256
+            self.url = url
+        }
+    }
+
+    struct Model: Hashable, Sendable {
+        let name: String
+        let repo: String
+        let revision: String
+        /// Optional subdirectory inside the Hugging Face repo (e.g. "8bit" for multi-quantization repos).
+        let subpath: String?
+        /// The peak memory measured while it reads, in binary GiB (`2^30` bytes; Apple's "GB" RAM unit).
+        let peakGB: Double
+        /// What its pinned weights take to download, in GB (the download's progress is measured against it).
+        let downloadGB: Double
+        /// Installed disk footprint in GB when local quantization shrinks the upstream download. Defaults to `downloadGB`.
+        let installedGB: Double
+        /// Temporary disk headroom required during download/conversion in GB. Defaults to `downloadGB`.
+        let stagingGB: Double
+        /// Runtime backend family (W52.proc-local-runtime-mlx-specialists).
+        let runtimeKind: LocalModelRuntimeKind
+        var requiresCompactRuntime: Bool { runtimeKind.requiresCompactMLXRuntime }
+        var requiresKrakenRuntime: Bool { runtimeKind == .krakenCPU }
+        var requiresLlamaGGUFRuntime: Bool { runtimeKind == .llamaGGUF }
+        var requiresONNXRuntime: Bool { runtimeKind == .onnx }
+        var requiresTesseractRuntime: Bool { runtimeKind == .tesseract }
+        var requiresIndraRuntime: Bool { runtimeKind == .indraCPU }
+        /// OCR-only decoders require a page or produce document markup in place of a text answer.
+        var supportsTextCompletion: Bool {
+            switch runtimeKind {
+            case .krakenCPU, .onnx, .tesseract, .indraCPU: false
+            case .mlxStandard, .mlxCompact, .llamaGGUF: !docLangConvert
+            }
+        }
+        /// Optional `mlx_vlm.models.<module>` sanity import checked at download time.
+        let requiredModule: String?
+        /// Optional on-device MLX quantization bit width (e.g. 8 for CHURRO-3B).
+        let quantizeBits: Int?
+        /// Optional image-processor pixel bounds (`ARCHIVE_MODEL_MIN_PIXELS` / `ARCHIVE_MODEL_MAX_PIXELS`).
+        let minPixels: Int?
+        let maxPixels: Int?
+        /// When true, uses sequential 1D position IDs for image tokens (BDRC/tibetan-ocr parity).
+        let sequentialImageTokenPositions: Bool
+        /// Optional default repetition penalty passed to the worker when the request does not set one.
+        let defaultRepetitionPenalty: Double?
+        /// Optional extra stop token IDs (e.g. Bandit/dots.mocr).
+        let stopTokenIDs: [Int]
+        /// Optional token logit bias map (token ID string -> bias, e.g. Bandit/dots.mocr).
+        let logitBias: [String: Double]
+        /// Kraken CPU recognizer filename inside `files` (e.g. `catmus-medieval.mlmodel` or `medium.safetensors`).
+        let krakenRecognizerFile: String?
+        /// Optional Kraken CPU companion segmenter filename inside `files` (defaults to bundled `blla.mlmodel`).
+        let krakenSegmenterFile: String?
+        /// Kraken BLLA text direction (`"horizontal-lr"` or `"horizontal-rl"`).
+        let krakenTextDirection: String?
+        /// When true, reverses each recognized line by grapheme cluster into logical order (e.g. `BiblIA_01.mlmodel`).
+        let krakenVisualRTL: Bool
+        /// llama.cpp GGUF model weights filename inside `files` (e.g. `urdu-ocr-2b-v3-Q8_0.gguf`).
+        let ggufModelFile: String?
+        /// Optional llama.cpp multimodal vision-projector (`mmproj`) filename inside `files`.
+        let ggufMMProjFile: String?
+        /// Optional llama.cpp context window size (defaults to 4096).
+        let ggufContextSize: Int?
+        /// Optional llama.cpp per-request max output token cap (matching the qualified configuration).
+        let ggufMaxTokens: Int?
+        /// Optional llama.cpp GPU layers (`-ngl`; defaults to 99 for Apple Silicon Metal, with CPU fallback).
+        let ggufGPULayers: Int?
+        /// ONNX/PyTorch specialist adapter (`"honkoku"`, `"surya"`, or `"manga-ocr"`).
+        let onnxAdapter: String?
+        /// Optional ONNX vertical line detector filename inside `files` (e.g. `rtmdet-s-1280x1280.onnx`).
+        let onnxDetectorFile: String?
+        /// Optional ONNX encoder filename inside `files` (e.g. `encoder.fp16.onnx`).
+        let onnxEncoderFile: String?
+        /// Optional ONNX decoder prefill filename inside `files`.
+        let onnxDecoderPrefillFile: String?
+        /// Optional ONNX decoder step filename inside `files`.
+        let onnxDecoderStepFile: String?
+        /// Optional tokenizer filename inside `files` (e.g. `tokenizer.json`).
+        let onnxTokenizerFile: String?
+        /// Optional Surya language hint codes (e.g. `["am"]` for Ethiopic/Ge'ez).
+        let onnxLangs: [String]
+        /// Tesseract language identifier matching `<lang>.traineddata` inside `files` (e.g. `"hye-calfa-n"`, `"heb"`, `"jav1"`).
+        let tesseractLang: String?
+        /// Tesseract page segmentation mode (`--psm`; default 3).
+        let tesseractPSM: Int?
+        /// Tesseract column/line-crop ordering mode (`"ltr"`, `"rtl"`, `"columns-ltr"`, `"columns-rtl"`, `"lines"`).
+        let tesseractColumnOrder: String?
+        /// When true, disables system/frequency dictionary substitution (`load_system_dawg=0`, `load_freq_dawg=0`).
+        let tesseractDisableDawg: Bool
+        /// Optional hex Unicode block range checked during offline validation (e.g. `"A980-A9DF"` for Javanese).
+        let tesseractScriptBlock: String?
+        /// When false, preserves special tokens during MLX decoding (required by Granite Docling V2 `<doclang>`).
+        let skipSpecialTokens: Bool
+        /// Converts Granite Docling V2 `<doclang>` output via docling-core.
+        let docLangConvert: Bool
+        let files: [String: PinnedFile]
+
+        init(name: String, repo: String, revision: String, peakGB: Double, downloadGB: Double, subpath: String? = nil,
+             runtimeKind: LocalModelRuntimeKind? = nil,
+             requiresCompactRuntime: Bool = false, requiredModule: String? = nil,
+             quantizeBits: Int? = nil, installedGB: Double? = nil,
+             stagingGB: Double? = nil, minPixels: Int? = nil, maxPixels: Int? = nil,
+             sequentialImageTokenPositions: Bool = false, defaultRepetitionPenalty: Double? = nil,
+             stopTokenIDs: [Int] = [], logitBias: [String: Double] = [:],
+             krakenRecognizerFile: String? = nil, krakenSegmenterFile: String? = nil,
+             krakenTextDirection: String? = nil, krakenVisualRTL: Bool = false,
+             ggufModelFile: String? = nil, ggufMMProjFile: String? = nil,
+             ggufContextSize: Int? = nil, ggufMaxTokens: Int? = nil, ggufGPULayers: Int? = nil,
+             onnxAdapter: String? = nil, onnxDetectorFile: String? = nil,
+             onnxEncoderFile: String? = nil, onnxDecoderPrefillFile: String? = nil,
+             onnxDecoderStepFile: String? = nil, onnxTokenizerFile: String? = nil,
+             onnxLangs: [String] = [],
+             tesseractLang: String? = nil, tesseractPSM: Int? = nil,
+             tesseractColumnOrder: String? = nil, tesseractDisableDawg: Bool = false,
+             tesseractScriptBlock: String? = nil,
+             skipSpecialTokens: Bool = true, docLangConvert: Bool = false,
+             files: [String: PinnedFile] = [:]) {
+            self.name = name
+            self.repo = repo
+            self.revision = revision
+            self.subpath = subpath
+            self.peakGB = peakGB
+            self.downloadGB = downloadGB
+            self.installedGB = installedGB ?? downloadGB
+            self.stagingGB = stagingGB ?? downloadGB
+            self.runtimeKind = runtimeKind ?? (requiresCompactRuntime ? .mlxCompact : .mlxStandard)
+            self.requiredModule = requiredModule
+            self.quantizeBits = quantizeBits
+            self.minPixels = minPixels
+            self.maxPixels = maxPixels
+            self.sequentialImageTokenPositions = sequentialImageTokenPositions
+            self.defaultRepetitionPenalty = defaultRepetitionPenalty
+            self.stopTokenIDs = stopTokenIDs
+            self.logitBias = logitBias
+            self.krakenRecognizerFile = krakenRecognizerFile
+            self.krakenSegmenterFile = krakenSegmenterFile
+            self.krakenTextDirection = krakenTextDirection
+            self.krakenVisualRTL = krakenVisualRTL
+            self.ggufModelFile = ggufModelFile
+            self.ggufMMProjFile = ggufMMProjFile
+            self.ggufContextSize = ggufContextSize
+            self.ggufMaxTokens = ggufMaxTokens
+            self.ggufGPULayers = ggufGPULayers
+            self.onnxAdapter = onnxAdapter
+            self.onnxDetectorFile = onnxDetectorFile
+            self.onnxEncoderFile = onnxEncoderFile
+            self.onnxDecoderPrefillFile = onnxDecoderPrefillFile
+            self.onnxDecoderStepFile = onnxDecoderStepFile
+            self.onnxTokenizerFile = onnxTokenizerFile
+            self.onnxLangs = onnxLangs
+            self.tesseractLang = tesseractLang
+            self.tesseractPSM = tesseractPSM
+            self.tesseractColumnOrder = tesseractColumnOrder
+            self.tesseractDisableDawg = tesseractDisableDawg
+            self.tesseractScriptBlock = tesseractScriptBlock
+            self.skipSpecialTokens = skipSpecialTokens
+            self.docLangConvert = docLangConvert
+            self.files = files.isEmpty && self.runtimeKind.isMLX
+                ? CoreMLXModelFiles.files(repo: repo, revision: revision, subpath: subpath) : files
+        }
+    }
+
+    /// The box and folder label reader (W47.ct-capture-gemma): 8.95 and 9.00 GiB lifetime peak footprint through this
+    /// supervisor on the 18 GB M3 Pro, one synthetic label each; 8.92 GiB (`9,573 MB` decimal) over 45 calls in
+    /// `segbench-results/processor-round5-memory.md` (`8.04 GiB` MLX-only GPU peak in `segbench-results/ct-read.md`).
+    nonisolated static let gemma3_12b = Model(name: "Gemma 3 12B", repo: "mlx-community/gemma-3-12b-it-4bit",
+                                  revision: "86cc6a8dedbc456dd0e4af01a9d09f396f77e558", peakGB: 9.0,
+                                  downloadGB: 8.0)
+
+    /// The Mac item-field text reader for publication dates (W49.proc-managed-item-fields-text): exact repo and
+    /// revision measured in `segbench-results/item-fields-score.md` (~5.0 s/doc, 4.8 GB peak, 3.06 GB / 2.85 GiB).
+    nonisolated static let qwen35_4b = Model(name: "Qwen3.5 4B", repo: "lmstudio-community/Qwen3.5-4B-MLX-4bit",
+                                             revision: "c43ee1d65576a5d98de1e8405cac93c371a655c1", peakGB: 4.8,
+                                             downloadGB: 3.1)
+
+    /// Adaptive admission ceiling on `model.peakGB` in binary GiB for the current Mac's memory profile
+    /// (`MacLocalModelProfile`: `0` below 16 GB, `10.0 GiB` on 16–18 GB, `16.0 GiB` on 24 GB, and
+    /// `min(memoryGB - 10, floor(memoryGB * 0.75))` on 32+ GB; W52.proc-mac-adaptive-ram-profiles).
+    /// Contracts check `ri_lifetime_max_phys_footprint / 2^30` against it; running workers are not killed if they exceed it.
+    nonisolated static var currentProfile: MacLocalModelProfile {
+#if DEBUG
+        if let simulated = ProcessorUITestConfiguration.managedOCRMemoryGB {
+            return MacLocalModelProfile.forMemoryGB(simulated)
+        }
+#endif
+        return MacLocalModelProfile.current
+    }
+    nonisolated static var memoryCeilingGB: Double { currentProfile.memoryCeilingGB }
+    static func memoryCeilingGB(forMemoryGB memoryGB: Double) -> Double {
+        MacLocalModelProfile.forMemoryGB(memoryGB).memoryCeilingGB
+    }
+    static let keepAliveLiveCapture: Duration = .seconds(300)
+    static let keepAliveIdle: Duration = .seconds(30)
+    /// A first read also loads the model (about 8 GB from disk). External or network volumes read slower (S-331).
+    static let loadTimeout: Duration = .seconds(90)
+    static let externalLoadTimeout: Duration = .seconds(300)
+
+    nonisolated static let defaultRoot: URL = {
+#if DEBUG
+        if ProcessorUITestConfiguration.isolatesManagedModels {
+            return URL.temporaryDirectory.appending(path: "archive-processor-models-\(UUID())", directoryHint: .isDirectory)
+        }
+#endif
+        return URL.applicationSupportDirectory.appending(
+            path: "ArchiveProcessor/Local Models/v1", directoryHint: .isDirectory)
+    }()
+    nonisolated static var runtimeInstalled: Bool { runtimeInstalled(at: defaultRoot) }
+    nonisolated static func runtimeInstalled(at root: URL) -> Bool {
+        compactRuntimeInstalled(at: root)
+            || environmentReady(standardEnvironment(root))
+    }
+    nonisolated static var compactRuntimeInstalled: Bool { compactRuntimeInstalled(at: defaultRoot) }
+    nonisolated static var krakenRuntimeInstalled: Bool { krakenRuntimeInstalled(at: defaultRoot) }
+    nonisolated static var llamaRuntimeInstalled: Bool { llamaRuntimeInstalled(at: defaultRoot) }
+    nonisolated static var onnxRuntimeInstalled: Bool { onnxRuntimeInstalled(at: defaultRoot) }
+    nonisolated static var tesseractRuntimeInstalled: Bool { tesseractRuntimeInstalled(at: defaultRoot) }
+    nonisolated static var indraRuntimeInstalled: Bool { indraRuntimeInstalled(at: defaultRoot) }
+    nonisolated static func isRuntimeInstalled(_ kind: LocalModelRuntimeKind, at root: URL = defaultRoot) -> Bool {
+        switch kind {
+        case .mlxStandard: runtimeInstalled(at: root)
+        case .mlxCompact: compactRuntimeInstalled(at: root)
+        case .krakenCPU: krakenRuntimeInstalled(at: root)
+        case .llamaGGUF: llamaRuntimeInstalled(at: root)
+        case .onnx: onnxRuntimeInstalled(at: root)
+        case .tesseract: tesseractRuntimeInstalled(at: root)
+        case .indraCPU: indraRuntimeInstalled(at: root)
+        }
+    }
+
+    /// Low-RAM admission ceiling (binary GiB) for lightweight Tesseract CPU packs on 8 GB+ Macs.
+    nonisolated static let tesseractMemoryCeilingGB: Double = 1.0
+    /// Low-RAM admission ceiling (binary GiB) for Full Indra 1.2 CPU pack on 8 GB+ Macs (~688 MiB measured peak RSS).
+    nonisolated static let indraMemoryCeilingGB: Double = 1.2
+    /// Startup-disk headroom for the environment, Python and the package cache.
+    nonisolated static let compactRuntimeMB = 2000
+    /// Startup-disk headroom for the isolated Kraken 7.1.1 + PyTorch CPU environment.
+    nonisolated static let krakenRuntimeMB = 2500
+    /// Startup-disk headroom for the pinned llama.cpp macOS arm64 binary release + minimal Python 3.12 launcher.
+    nonisolated static let llamaRuntimeMB = 300
+    /// Startup-disk headroom for the isolated ONNX Runtime + Surya/PyTorch specialist environment.
+    nonisolated static let onnxRuntimeMB = 2500
+    /// Startup-disk headroom for the lightweight Tesseract Python/Pillow worker environment.
+    nonisolated static let tesseractRuntimeMB = 200
+    /// Startup-disk headroom for the lightweight Full Indra 1.2 CPU environment (~212 MB installed venv).
+    nonisolated static let indraRuntimeMB = 260
+
+    static let shared = LocalModelSupervisor(root: defaultRoot, storage: .shared)
+
+#if DEBUG
+    /// A contract's own supervisor, used in place of `shared` by the clients that read through one.
+    static var testOverride: LocalModelSupervisor?
+    static var serving: LocalModelSupervisor { testOverride ?? shared }
+#else
+    static var serving: LocalModelSupervisor { shared }
+#endif
+
+    enum Failure: Error, Equatable {
+        case runtime, installer, software, model, conversion, tooLarge, unload, start, reader, stopped, installing
+        case insufficientSpace(String)
+    }
+
+    enum ExternalServerFailure: LocalizedError {
+        case unload, stopped
+
+        var errorDescription: String? {
+            switch self {
+            case .unload:
+                "The app’s managed model did not exit, so the request to your model server was skipped."
+            case .stopped:
+                "The request to your model server on this Mac was stopped."
+            }
+        }
+    }
+
+    /// Which part of an install is running; the model's download says how much of it has arrived (0 to 1).
+    enum InstallStep: Sendable, Equatable { case waiting, waitingForReading, preparing, software, model(Double) }
+
+    private static let uvURL = URL(string: "https://github.com/astral-sh/uv/releases/download/0.11.21/uv-aarch64-apple-darwin.tar.gz")!
+    private static let uvDigest = "1f921d491ba5ffeea774eb04d6681ecee379101341cbb1500394993b541bf3f4"
+    nonisolated private static let llamaTag = "b13748"
+    private static let llamaURL = URL(string: "https://github.com/ggml-org/llama.cpp/releases/download/b13748/llama-b13748-bin-macos-arm64.tar.gz")!
+    private static let llamaDigest = "f6619b0dacc27031dd03696ccf9ac3775e731929ed30c231595401b344ab7549"
+
+    let root: URL
+    let profile: MacLocalModelProfile
+    var memoryCeilingGB: Double { profile.memoryCeilingGB }
+    func effectiveMemoryCeilingGB(for model: Model) -> Double {
+        if model.requiresTesseractRuntime, profile.memoryGB >= 8 {
+            return max(memoryCeilingGB, Self.tesseractMemoryCeilingGB)
+        }
+        if model.requiresIndraRuntime, profile.memoryGB >= 8 {
+            return max(memoryCeilingGB, Self.indraMemoryCeilingGB)
+        }
+        return memoryCeilingGB
+    }
+    private let storage: LocalModelStorage
+    private var changingFolder = false
+    /// Includes operations waiting for a turn. A queued removal must never target a different store.
+    private var storageUsers = 0
+    private let interpreterOverride: URL?
+    private let scriptOverride: URL?
+    var keepAliveLiveCapture = LocalModelSupervisor.keepAliveLiveCapture
+    var keepAliveIdle = LocalModelSupervisor.keepAliveIdle
+    var loadTimeout = LocalModelSupervisor.loadTimeout
+    var externalLoadTimeout = LocalModelSupervisor.externalLoadTimeout
+#if DEBUG
+    /// Test hooks for S-320 (free-space checks) and S-331 (external-volume load timeout).
+    var availableBytesOverride: ((URL) -> Int?)?
+    var externalVolumeOverride: ((URL) -> Bool)?
+    var useOfflineWeightFixture = false
+#endif
+    private let session: URLSession
+    private var pressure: DispatchSourceMemoryPressure?
+
+    private final class Worker {
+        let model: Model
+        let process = Process()
+        let parent = Pipe()
+        let output = Pipe()
+        let secret = UUID().uuidString
+        var line = ""
+        var port: UInt16?
+        var processGroup: pid_t?
+        var childPID: pid_t?
+        var retiredAt: ContinuousClock.Instant?
+        var sentKill = false
+        init(model: Model) { self.model = model }
+
+        func recordProcessGroup() {
+            // Foundation creates a group led by the worker at spawn. A fast crash can
+            // leave only descendants in that group before we can look up its leader.
+            let pid = process.processIdentifier
+            guard pid > 1, pid != getpgid(0) else { return }
+            let group = getpgid(pid)
+            if group == pid || (group == -1 && errno == ESRCH) { processGroup = pid }
+        }
+
+        func signal(_ signal: Int32) {
+            if let processGroup {
+                _ = Darwin.kill(-processGroup, signal)
+            } else if process.isRunning {
+                _ = Darwin.kill(process.processIdentifier, signal)
+            }
+        }
+
+        func hasLiveProcesses() -> Bool {
+            if let processGroup {
+                if Darwin.kill(-processGroup, 0) == 0 || errno != ESRCH { return true }
+                // Never signal a group again once we've observed it disappear.
+                self.processGroup = nil
+            }
+            return process.isRunning
+        }
+    }
+
+    private var resident: Worker?
+    /// Stopped workers whose processes may not have exited yet. Nothing loads until they have.
+    private var retiring: [Worker] = []
+    private var retirementDrain: Task<Void, Never>?
+    private var busy = false
+    /// Identifies the caller's scope even when the stage calls across actors.
+    @TaskLocal nonisolated private static var stageScope: UUID?
+    /// `used` once a read in the stage has run: only then does the stage hold its model loaded.
+    /// `loadFailed` once a load fails inside the stage, so subsequent documents fail immediately instead of retrying (S-331).
+    private var stage: (model: Model, scopes: Set<UUID>, used: Bool, loadFailed: Bool)?
+    /// Bumped when a model's reader is turned off, so reads already waiting for it stop.
+    private var evictions: [Model: Int] = [:]
+    /// Memory pressure that came while a read ran or a stage held the model: acted on when they finish. True if critical.
+    private var pendingPressure: Bool?
+    private var waiters: [(id: UUID, cont: CheckedContinuation<Void, Error>)] = []
+    // Remains nonzero while a woken caller is getting its turn on the main actor.
+    private var pendingTurns = 0
+    private var liveCaptures: Set<ObjectIdentifier> = []
+    private var idle: Task<Void, Never>?
+    private var generation = 0
+    /// One software setup or weights download at a time. A converter releases this slot before taking its model turn.
+    @Published private(set) var installingModel: Model?
+    /// Setup and conversion can hold different turns, but must never use the same environment concurrently.
+    private var settingUpEnvironment: String?
+    private var convertingEnvironment: String?
+    private var servingEnvironment: String?
+    /// Post-download phases can remain visible after a converter releases the download slot.
+    @Published private(set) var finishingInstalls: [Model: InstallStep] = [:]
+    /// Every model currently inside `install(_:)`, including a quantized install waiting for a reading stage after
+    /// releasing `installingModel` so non-quantized downloads can proceed.
+    private var activeInstallModels: Set<Model> = []
+    /// Only the installer holding the runtime can report progress. Waiting jobs
+    /// must not replace the active name or reset its bar.
+    @Published private(set) var downloadFraction: Double?
+    /// A removal is deleting files: installs and reads wait for it.
+    private var removing = false
+#if DEBUG
+    private var standInConversionCancelledOnce: Set<Model> = []
+#endif
+
+    private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+    }
+
+    private init(root: URL, interpreter: URL? = nil, script: URL? = nil, storage: LocalModelStorage,
+                 profile: MacLocalModelProfile = LocalModelSupervisor.currentProfile) {
+        self.profile = profile
+        self.storage = storage
+        self.root = root
+        interpreterOverride = interpreter
+        scriptOverride = script
+        let config = URLSessionConfiguration.ephemeral
+        config.connectionProxyDictionary = [:]
+        session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        source.setEventHandler { [weak self, weak source] in
+            let critical = source?.data.contains(.critical) ?? false
+            MainActor.assumeIsolated { self?.memoryPressure(critical: critical) }
+        }
+        source.resume()
+        pressure = source
+    }
+
+    // MARK: - The runtime
+
+    nonisolated static func runtimePackageArguments(
+        for kind: LocalModelRuntimeKind, python: URL,
+        macOSMajorVersion: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+    ) throws -> [String] {
+        let lockName = kind == .mlxCompact && macOSMajorVersion == 14 ? "mlx-compact-macos14" : kind.rawValue
+        guard kind != .llamaGGUF,
+              let lock = Bundle.main.url(forResource: lockName, withExtension: "lock", subdirectory: "RuntimeLocks") else {
+            throw Failure.software
+        }
+        return ["pip", "install", "--no-config", "--default-index", "https://pypi.org/simple",
+                "--python", python.path, "--only-binary", ":all:", "--require-hashes", "-r", lock.path]
+    }
+
+    nonisolated private static func standardEnvironment(_ root: URL) -> URL {
+        root.appending(path: "env", directoryHint: .isDirectory)
+    }
+
+    nonisolated private static func compactEnvironment(_ root: URL) -> URL {
+        root.appending(path: "env-mlx-0.8.5", directoryHint: .isDirectory)
+    }
+
+    nonisolated private static func krakenEnvironment(_ root: URL) -> URL {
+        root.appending(path: "env-kraken-7.1", directoryHint: .isDirectory)
+    }
+
+    nonisolated private static func llamaEnvironment(_ root: URL) -> URL {
+        root.appending(path: "env-llama-gguf", directoryHint: .isDirectory)
+    }
+
+    nonisolated private static func onnxEnvironment(_ root: URL) -> URL {
+        root.appending(path: "env-onnx-specialist", directoryHint: .isDirectory)
+    }
+
+    nonisolated private static func tesseractEnvironment(_ root: URL) -> URL {
+        root.appending(path: "env-tesseract", directoryHint: .isDirectory)
+    }
+
+    nonisolated private static func indraEnvironment(_ root: URL) -> URL {
+        root.appending(path: "env-indra-1.3", directoryHint: .isDirectory)
+    }
+
+    nonisolated static func tesseractBinary(at root: URL = defaultRoot) -> URL? {
+        let fm = FileManager.default
+        let candidates = [
+            root.appending(path: "tesseract/bin/tesseract"),
+            URL(fileURLWithPath: "/opt/homebrew/bin/tesseract"),
+            URL(fileURLWithPath: "/usr/local/bin/tesseract"),
+        ]
+        for candidate in candidates {
+            let resolved = candidate.resolvingSymlinksInPath()
+            var isDir: ObjCBool = false
+            guard fm.fileExists(atPath: resolved.path, isDirectory: &isDir),
+                  !isDir.boolValue,
+                  fm.isExecutableFile(atPath: resolved.path) else { continue }
+            let path = resolved.path
+            if path.hasPrefix(root.resolvingSymlinksInPath().path + "/")
+                || path.hasPrefix("/opt/homebrew/")
+                || path.hasPrefix("/usr/local/") {
+                return resolved
+            }
+        }
+        return nil
+    }
+
+    nonisolated private static func llamaRuntimeDir(_ root: URL) -> URL {
+        root.appending(path: "llama-cpp-\(llamaTag)", directoryHint: .isDirectory)
+    }
+
+    nonisolated private static func llamaServerBinary(_ root: URL) -> URL {
+        llamaRuntimeDir(root).appending(path: "llama-\(llamaTag)/llama-server")
+    }
+
+    nonisolated private static func compactRuntimeInstalled(at root: URL) -> Bool {
+        environmentReady(compactEnvironment(root))
+    }
+
+    nonisolated static func doclingRuntimeInstalled(at root: URL = defaultRoot) -> Bool {
+        compactRuntimeInstalled(at: root) && hasDoclingMarker(in: compactEnvironment(root))
+    }
+
+    nonisolated private static func doclingMarker(in environment: URL) -> URL {
+        environment.appending(path: "docling-ready")
+    }
+
+    nonisolated private static func hasDoclingMarker(in environment: URL) -> Bool {
+        let marker = doclingMarker(in: environment)
+        return !LocalModelStorage.isLink(marker)
+            && (try? marker.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+    }
+
+    nonisolated static func krakenRuntimeInstalled(at root: URL) -> Bool {
+        environmentReady(krakenEnvironment(root))
+    }
+
+    nonisolated static func onnxRuntimeInstalled(at root: URL) -> Bool {
+        environmentReady(onnxEnvironment(root))
+    }
+
+    nonisolated static func tesseractRuntimeInstalled(at root: URL) -> Bool {
+        environmentReady(tesseractEnvironment(root)) && tesseractBinary(at: root) != nil
+    }
+
+    nonisolated static func indraRuntimeInstalled(at root: URL) -> Bool {
+        environmentReady(indraEnvironment(root))
+    }
+
+    nonisolated static func llamaRuntimeInstalled(at root: URL) -> Bool {
+        let dir = llamaRuntimeDir(root)
+        let ready = dir.appending(path: "ready")
+        let inner = dir.appending(path: "llama-\(llamaTag)", directoryHint: .isDirectory)
+        let binary = llamaServerBinary(root)
+        return environmentReady(llamaEnvironment(root))
+            && !LocalModelStorage.isLink(dir)
+            && !LocalModelStorage.isLink(ready)
+            && !LocalModelStorage.isLink(inner)
+            && !LocalModelStorage.isLink(binary)
+            && FileManager.default.fileExists(atPath: ready.path)
+            && FileManager.default.isExecutableFile(atPath: binary.path)
+    }
+
+    nonisolated private static func environmentReady(_ environment: URL) -> Bool {
+        FileManager.default.fileExists(atPath: environment.appending(path: "ready").path)
+            && FileManager.default.isExecutableFile(atPath: environment.appending(path: "bin/python").path)
+    }
+
+    private var unfinishedCompactEnvironment: URL? {
+        let environment = Self.compactEnvironment(root)
+        guard !Self.compactRuntimeInstalled(at: root), !LocalModelStorage.isLink(environment),
+              FileManager.default.fileExists(atPath: environment.path) else { return nil }
+        return environment
+    }
+
+    private var unfinishedKrakenEnvironment: URL? {
+        let environment = Self.krakenEnvironment(root)
+        guard !Self.krakenRuntimeInstalled(at: root), !LocalModelStorage.isLink(environment),
+              FileManager.default.fileExists(atPath: environment.path) else { return nil }
+        return environment
+    }
+
+    private var unfinishedLlamaEnvironment: URL? {
+        let environment = Self.llamaEnvironment(root)
+        guard !Self.llamaRuntimeInstalled(at: root), !LocalModelStorage.isLink(environment),
+              FileManager.default.fileExists(atPath: environment.path) else { return nil }
+        return environment
+    }
+
+    private var unfinishedLlamaRuntimeDir: URL? {
+        let dir = Self.llamaRuntimeDir(root)
+        guard !Self.llamaRuntimeInstalled(at: root), !LocalModelStorage.isLink(dir),
+              FileManager.default.fileExists(atPath: dir.path) else { return nil }
+        return dir
+    }
+
+    private var unfinishedONNXEnvironment: URL? {
+        let environment = Self.onnxEnvironment(root)
+        guard !Self.onnxRuntimeInstalled(at: root), !LocalModelStorage.isLink(environment),
+              FileManager.default.fileExists(atPath: environment.path) else { return nil }
+        return environment
+    }
+
+    private var unfinishedTesseractEnvironment: URL? {
+        let environment = Self.tesseractEnvironment(root)
+        guard !Self.environmentReady(environment), !LocalModelStorage.isLink(environment),
+              FileManager.default.fileExists(atPath: environment.path) else { return nil }
+        return environment
+    }
+
+    private var unfinishedIndraEnvironment: URL? {
+        let environment = Self.indraEnvironment(root)
+        guard !Self.indraRuntimeInstalled(at: root), !LocalModelStorage.isLink(environment),
+              FileManager.default.fileExists(atPath: environment.path) else { return nil }
+        return environment
+    }
+
+    private var python: URL {
+        interpreterOverride ?? (Self.compactRuntimeInstalled(at: root)
+                                 ? Self.compactEnvironment(root).appending(path: "bin/python")
+                                 : Self.standardEnvironment(root).appending(path: "bin/python"))
+    }
+    private func python(for model: Model) -> URL {
+        if let interpreterOverride { return interpreterOverride }
+        if model.requiresKrakenRuntime {
+            return Self.krakenEnvironment(root).appending(path: "bin/python")
+        }
+        if model.requiresLlamaGGUFRuntime {
+            return Self.llamaEnvironment(root).appending(path: "bin/python")
+        }
+        if model.requiresONNXRuntime {
+            return Self.onnxEnvironment(root).appending(path: "bin/python")
+        }
+        if model.requiresTesseractRuntime {
+            return Self.tesseractEnvironment(root).appending(path: "bin/python")
+        }
+        if model.requiresIndraRuntime {
+            return Self.indraEnvironment(root).appending(path: "bin/python")
+        }
+        return python
+    }
+    private func pythonEnvironment(for model: Model) -> URL {
+        python(for: model).deletingLastPathComponent().deletingLastPathComponent()
+    }
+    private var pythonEnvironment: URL { python.deletingLastPathComponent().deletingLastPathComponent() }
+    private var script: URL? { scriptOverride ?? Bundle.main.url(forResource: "LocalModelWorker", withExtension: "py") }
+
+    func setWeightsFolder(_ folder: URL?) async throws {
+        guard !busy, storageUsers == 0 else { throw LocalModelStorage.Failure.busy }
+        changingFolder = true
+        busy = true
+        defer {
+            changingFolder = false
+            release()
+        }
+        try await unload()
+        try Task.checkCancellation()
+        try storage.select(folder)
+    }
+
+    private func environment(_ model: Model) throws -> [String: String] {
+        var env = [
+            "HOME": root.path, "PATH": "/usr/bin:/bin", "LC_CTYPE": "UTF-8",
+            "UV_CACHE_DIR": root.appending(path: "uv-cache").path,
+            "UV_PYTHON_INSTALL_DIR": root.appending(path: "python").path,
+            "UV_SYSTEM_CERTS": "true",
+            "HF_HOME": try weightsRoot(model).appending(path: "model-store").path,
+            "HF_HUB_DISABLE_IMPLICIT_TOKEN": "1",
+            "HF_HUB_DISABLE_TELEMETRY": "1",
+            "HF_HUB_DISABLE_PROGRESS_BARS": "1",
+            // Plain downloads into the model's own folder: the progress shown is measured there, and Xet's chunk cache
+            // would hold a second copy of the weights on disk.
+            "HF_HUB_DISABLE_XET": "1",
+            "ARCHIVE_MODEL_REPO": model.repo, "ARCHIVE_MODEL_REVISION": model.revision,
+        ]
+        if let subpath = model.subpath, !subpath.isEmpty {
+            env["ARCHIVE_MODEL_SUBPATH"] = subpath
+        }
+        if !model.files.isEmpty {
+            env["ARCHIVE_MODEL_FILES"] = String(decoding: try JSONEncoder().encode(model.files), as: UTF8.self)
+        }
+        if let bits = model.quantizeBits, bits > 0 {
+            env["ARCHIVE_MODEL_QUANTIZE_BITS"] = String(bits)
+        }
+        env["ARCHIVE_MODEL_RUNTIME"] = model.runtimeKind.rawValue
+        if let requiredModule = model.requiredModule ?? (model.requiresCompactRuntime ? "minicpm_ocr" : nil),
+           !requiredModule.isEmpty {
+            env["ARCHIVE_MODEL_REQUIRED_MODULE"] = requiredModule
+        }
+        if let minPixels = model.minPixels, let maxPixels = model.maxPixels {
+            env["ARCHIVE_MODEL_MIN_PIXELS"] = String(minPixels)
+            env["ARCHIVE_MODEL_MAX_PIXELS"] = String(maxPixels)
+        }
+        if model.sequentialImageTokenPositions {
+            env["ARCHIVE_MODEL_SEQUENTIAL_IMAGE_POSITIONS"] = "1"
+        }
+        if let penalty = model.defaultRepetitionPenalty, penalty >= 1.0, penalty <= 2.0 {
+            env["ARCHIVE_MODEL_DEFAULT_REPETITION_PENALTY"] = String(penalty)
+        }
+        if !model.stopTokenIDs.isEmpty {
+            env["ARCHIVE_MODEL_STOP_TOKEN_IDS"] = String(decoding: try JSONEncoder().encode(model.stopTokenIDs), as: UTF8.self)
+        }
+        if !model.logitBias.isEmpty {
+            env["ARCHIVE_MODEL_LOGIT_BIAS"] = String(decoding: try JSONEncoder().encode(model.logitBias), as: UTF8.self)
+        }
+        if let krakenRecognizer = model.krakenRecognizerFile, !krakenRecognizer.isEmpty {
+            env["ARCHIVE_KRAKEN_RECOGNIZER"] = krakenRecognizer
+        }
+        if let krakenSegmenter = model.krakenSegmenterFile, !krakenSegmenter.isEmpty {
+            env["ARCHIVE_KRAKEN_SEGMENTER"] = krakenSegmenter
+        }
+        if let krakenDirection = model.krakenTextDirection, !krakenDirection.isEmpty {
+            env["ARCHIVE_KRAKEN_TEXT_DIRECTION"] = krakenDirection
+        }
+        if model.krakenVisualRTL {
+            env["ARCHIVE_KRAKEN_VISUAL_RTL"] = "1"
+        }
+        if model.requiresLlamaGGUFRuntime {
+            env["ARCHIVE_LLAMA_SERVER_BIN"] = Self.llamaServerBinary(root).path
+        }
+        if let ggufModel = model.ggufModelFile, !ggufModel.isEmpty {
+            env["ARCHIVE_GGUF_MODEL"] = ggufModel
+        }
+        if let ggufMMProj = model.ggufMMProjFile, !ggufMMProj.isEmpty {
+            env["ARCHIVE_GGUF_MMPROJ"] = ggufMMProj
+        }
+        if let ggufCtx = model.ggufContextSize, ggufCtx > 0 {
+            env["ARCHIVE_GGUF_CTX_SIZE"] = String(ggufCtx)
+        }
+        if let ggufMax = model.ggufMaxTokens, ggufMax > 0 {
+            env["ARCHIVE_GGUF_MAX_TOKENS"] = String(ggufMax)
+        }
+        if let ggufNGL = model.ggufGPULayers, ggufNGL >= 0 {
+            env["ARCHIVE_GGUF_GPU_LAYERS"] = String(ggufNGL)
+        }
+        if let onnxAdapter = model.onnxAdapter, !onnxAdapter.isEmpty {
+            env["ARCHIVE_ONNX_ADAPTER"] = onnxAdapter
+        }
+        if let onnxDetector = model.onnxDetectorFile, !onnxDetector.isEmpty {
+            env["ARCHIVE_ONNX_DETECTOR"] = onnxDetector
+        }
+        if let onnxEncoder = model.onnxEncoderFile, !onnxEncoder.isEmpty {
+            env["ARCHIVE_ONNX_ENCODER"] = onnxEncoder
+        }
+        if let onnxPrefill = model.onnxDecoderPrefillFile, !onnxPrefill.isEmpty {
+            env["ARCHIVE_ONNX_DECODER_PREFILL"] = onnxPrefill
+        }
+        if let onnxStep = model.onnxDecoderStepFile, !onnxStep.isEmpty {
+            env["ARCHIVE_ONNX_DECODER_STEP"] = onnxStep
+        }
+        if let onnxTokenizer = model.onnxTokenizerFile, !onnxTokenizer.isEmpty {
+            env["ARCHIVE_ONNX_TOKENIZER"] = onnxTokenizer
+        }
+        if !model.onnxLangs.isEmpty {
+            env["ARCHIVE_ONNX_LANGS"] = String(decoding: try JSONEncoder().encode(model.onnxLangs), as: UTF8.self)
+        }
+        if model.requiresTesseractRuntime {
+            if let bin = Self.tesseractBinary(at: root) {
+                env["ARCHIVE_TESSERACT_BIN"] = bin.path
+            }
+        }
+        if let tessLang = model.tesseractLang, !tessLang.isEmpty {
+            env["ARCHIVE_TESSERACT_LANG"] = tessLang
+        }
+        if let tessPSM = model.tesseractPSM, tessPSM >= 0 {
+            env["ARCHIVE_TESSERACT_PSM"] = String(tessPSM)
+        }
+        if let tessOrder = model.tesseractColumnOrder, !tessOrder.isEmpty {
+            env["ARCHIVE_TESSERACT_COLUMN_ORDER"] = tessOrder
+        }
+        if model.tesseractDisableDawg {
+            env["ARCHIVE_TESSERACT_DISABLE_DAWG"] = "1"
+        }
+        if let tessBlock = model.tesseractScriptBlock, !tessBlock.isEmpty {
+            env["ARCHIVE_TESSERACT_SCRIPT_BLOCK"] = tessBlock
+        }
+        if !model.skipSpecialTokens {
+            env["ARCHIVE_MODEL_SKIP_SPECIAL_TOKENS"] = "0"
+        }
+        if model.docLangConvert {
+            env["ARCHIVE_MODEL_DOCLANG_CONVERT"] = "1"
+        }
+#if DEBUG
+        if useOfflineWeightFixture { env["HF_HUB_OFFLINE"] = "1" }
+#endif
+        return env
+    }
+
+    nonisolated static func marker(_ model: Model, root: URL) -> URL {
+        let sub = model.subpath.flatMap { $0.isEmpty ? nil : "@\($0.replacingOccurrences(of: "/", with: "-"))" } ?? ""
+        return root.appending(path: "installed/\(model.repo.replacingOccurrences(of: "/", with: "--"))@\(model.revision)\(sub)")
+    }
+
+    private func weightsRoot(_ model: Model) throws -> URL {
+        try Self.weightsRoot(model, storage: storage)
+    }
+
+    /// Never follow a redirected store during removal, marker writes or downloads. The
+    /// snapshot's own links to blobs inside the cache are expected and left alone.
+    nonisolated private static func weightsRoot(_ model: Model, storage: LocalModelStorage) throws -> URL {
+        let weights = try storage.weightsRoot()
+        let cache = weights.appending(path: "model-store")
+        let hub = cache.appending(path: "hub")
+        let repo = store(model, root: weights)
+        let directories = [weights.appending(path: "installed"), cache, hub, repo, repo.appending(path: "blobs"),
+                           repo.appending(path: "snapshots"), hub.appending(path: ".locks")]
+        guard !directories.contains(where: LocalModelStorage.isLink) else { throw LocalModelStorage.Failure.unavailable }
+        return weights
+    }
+
+    var usesExternalWeights: Bool { storage.externalPath != nil }
+    var storageIssue: String? { storage.issue }
+
+    func isInstalled(_ model: Model) -> Bool {
+        if interpreterOverride != nil,
+           model.requiresKrakenRuntime || model.requiresLlamaGGUFRuntime || model.requiresONNXRuntime || model.requiresTesseractRuntime || model.requiresIndraRuntime {
+            return Self.hasDownloadedWeights(model, storage: storage)
+        }
+        return Self.isInstalled(model, storage: storage)
+    }
+
+    /// Run settings are also built off the main actor. The default root names the runtime,
+    /// never an override of a saved folder choice. Explicit scratch roots stay isolated.
+    nonisolated static func isInstalled(_ model: Model, root: URL = defaultRoot) -> Bool {
+        isInstalled(model, storage: root == defaultRoot ? .shared : LocalModelStorage(defaults: nil, runtime: root))
+    }
+
+    nonisolated static func isInstalled(_ model: Model, storage: LocalModelStorage) -> Bool {
+        if model.requiresKrakenRuntime {
+            guard krakenRuntimeInstalled(at: storage.runtime) else { return false }
+            return hasDownloadedWeights(model, storage: storage)
+        }
+        if model.requiresLlamaGGUFRuntime {
+            guard llamaRuntimeInstalled(at: storage.runtime) else { return false }
+            return hasDownloadedWeights(model, storage: storage)
+        }
+        if model.requiresONNXRuntime {
+            guard onnxRuntimeInstalled(at: storage.runtime) else { return false }
+            return hasDownloadedWeights(model, storage: storage)
+        }
+        if model.requiresTesseractRuntime {
+            guard tesseractRuntimeInstalled(at: storage.runtime) else { return false }
+            return hasDownloadedWeights(model, storage: storage)
+        }
+        if model.requiresIndraRuntime {
+            guard indraRuntimeInstalled(at: storage.runtime) else { return false }
+            return hasDownloadedWeights(model, storage: storage)
+        }
+        if model.docLangConvert {
+            guard doclingRuntimeInstalled(at: storage.runtime) else { return false }
+        } else if model.requiresCompactRuntime && !compactRuntimeInstalled(at: storage.runtime) {
+            return false
+        }
+        if storage === LocalModelStorage.shared, storage.externalPath != nil, !runtimeInstalled { return false }
+        return hasDownloadedWeights(model, storage: storage)
+    }
+
+    nonisolated static func hasDownloadedWeights(_ model: Model, storage: LocalModelStorage = .shared) -> Bool {
+        guard let weights = try? weightsRoot(model, storage: storage) else { return false }
+        let completed = marker(model, root: weights)
+        guard !LocalModelStorage.isLink(completed),
+              (try? completed.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return false }
+        if model.requiresKrakenRuntime || model.requiresLlamaGGUFRuntime || model.requiresONNXRuntime || model.requiresTesseractRuntime || model.requiresIndraRuntime {
+            let snapshotDir = store(model, root: weights).appending(path: "snapshots/\(model.revision)")
+            let validated = snapshotDir.appending(path: ".validated")
+            guard !LocalModelStorage.isLink(snapshotDir),
+                  !LocalModelStorage.isLink(validated),
+                  (try? validated.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return false }
+            if model.requiresIndraRuntime, !model.files.isEmpty {
+                for (name, pin) in model.files {
+                    let fileURL = snapshotDir.appending(path: name)
+                    guard !LocalModelStorage.isLink(fileURL),
+                          let vals = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+                          vals.isRegularFile == true,
+                          vals.fileSize == pin.bytes else {
+                        return false
+                    }
+                }
+            }
+        }
+        return true
+    }
+
+    /// The model's own folder in the download store (Hugging Face's layout: its blobs and the snapshot pointing at them).
+    nonisolated private static func store(_ model: Model, root: URL) -> URL {
+        root.appending(path: "model-store/hub/models--\(model.repo.replacingOccurrences(of: "/", with: "--"))")
+    }
+
+    /// The bytes of the model's weights on disk so far, partial files included.
+    func downloadedBytes(_ model: Model) -> UInt64 {
+        guard let weights = try? weightsRoot(model) else { return 0 }
+        return Self.downloadedBytes(at: Self.store(model, root: weights))
+    }
+
+    /// Off-main-actor directory enumeration for periodic download progress updates (S-498).
+    func downloadedBytesAsync(_ model: Model) async -> UInt64 {
+        guard let weights = try? weightsRoot(model) else { return 0 }
+        let directory = Self.store(model, root: weights)
+        return await Task.detached(priority: .utility) {
+            Self.downloadedBytes(at: directory)
+        }.value
+    }
+
+#if DEBUG
+    nonisolated(unsafe) static var debugLastDownloadedBytesOnMainThread: Bool?
+#endif
+
+    nonisolated static func downloadedBytes(at storeDirectory: URL) -> UInt64 {
+#if DEBUG
+        debugLastDownloadedBytesOnMainThread = Thread.isMainThread
+#endif
+        guard let files = FileManager.default.enumerator(at: storeDirectory,
+                                                         includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey]) else {
+            return 0
+        }
+        var total: UInt64 = 0
+        for case let file as URL in files {
+            // The snapshot's entries are links to the blobs: counted once, as blobs.
+            guard let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+                  values.isRegularFile == true else { continue }
+            total += UInt64(values.fileSize ?? 0)
+        }
+        return total
+    }
+
+    func hasPartialDownload(_ model: Model) -> Bool {
+        (model.requiresCompactRuntime && unfinishedCompactEnvironment != nil)
+            || (model.requiresKrakenRuntime && unfinishedKrakenEnvironment != nil)
+            || (model.requiresLlamaGGUFRuntime && (unfinishedLlamaEnvironment != nil || unfinishedLlamaRuntimeDir != nil))
+            || (model.requiresONNXRuntime && unfinishedONNXEnvironment != nil)
+            || (model.requiresTesseractRuntime && unfinishedTesseractEnvironment != nil)
+            || (model.requiresIndraRuntime && unfinishedIndraEnvironment != nil)
+            || downloadedBytes(model) > 0
+    }
+
+    nonisolated static func existingDirectory(for url: URL) -> URL {
+        let fm = FileManager.default
+        var current = url
+        while !fm.fileExists(atPath: current.path), current.path != "/" {
+            let parent = current.deletingLastPathComponent()
+            if parent.path == current.path { break }
+            current = parent
+        }
+        return current
+    }
+
+    nonisolated static func sharesVolume(_ a: URL, _ b: URL) -> Bool {
+        let fm = FileManager.default
+        guard let first = try? fm.attributesOfFileSystem(forPath: existingDirectory(for: a).path)[.systemNumber] as? NSNumber,
+              let second = try? fm.attributesOfFileSystem(forPath: existingDirectory(for: b).path)[.systemNumber] as? NSNumber
+        else { return true }
+        return first == second
+    }
+
+    nonisolated static func systemAvailableBytes(at location: URL) -> Int? {
+#if DEBUG
+        if let bytes = ProcessorUITestConfiguration.managedDownloadAvailableBytes { return bytes }
+#endif
+        let target = existingDirectory(for: location)
+        return try? target.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity
+    }
+
+    func availableBytes(at location: URL) -> Int? {
+#if DEBUG
+        if let override = availableBytesOverride { return override(location) }
+#endif
+        return Self.systemAvailableBytes(at: location)
+    }
+
+    nonisolated static func checkDiskSpace(
+        weightsMB: Int, softwareMB: Int, internalDisk: URL, weightsLocation: URL, sharedDisk: Bool,
+        insufficientWeightsMessage: String = "There isn’t enough space for this download. Free up space or choose another drive.",
+        availableBytes: (URL) -> Int? = systemAvailableBytes(at:)
+    ) -> String? {
+        if softwareMB > 0 {
+            guard let free = availableBytes(internalDisk) else {
+                return "Couldn’t check free space on this Mac for the shared software."
+            }
+            if free / 1_000_000 < softwareMB {
+                return "Free up space on this Mac for the shared software."
+            }
+        }
+        let needed = weightsMB + (sharedDisk ? softwareMB : 0)
+        if needed > 0 {
+            guard let free = availableBytes(weightsLocation) else {
+                return "Couldn’t check free space at the selected model folder."
+            }
+            if free / 1_000_000 < needed {
+                return insufficientWeightsMessage
+            }
+        }
+        return nil
+    }
+
+    func spaceError(for model: Model) throws -> String? {
+#if DEBUG
+        if availableBytesOverride == nil, ProcessorUITestConfiguration.standsInManagedDownload { return nil }
+#endif
+        let weights = try weightsRoot(model)
+        let runtimeReady: Bool
+        if let override = interpreterOverride {
+            runtimeReady = FileManager.default.isExecutableFile(atPath: override.path)
+        } else if model.requiresKrakenRuntime {
+            runtimeReady = Self.krakenRuntimeInstalled(at: root)
+        } else if model.requiresLlamaGGUFRuntime {
+            runtimeReady = Self.llamaRuntimeInstalled(at: root)
+        } else if model.requiresONNXRuntime {
+            runtimeReady = Self.onnxRuntimeInstalled(at: root)
+        } else if model.requiresTesseractRuntime {
+            runtimeReady = Self.tesseractRuntimeInstalled(at: root)
+        } else if model.requiresIndraRuntime {
+            runtimeReady = Self.indraRuntimeInstalled(at: root)
+        } else {
+            runtimeReady = Self.runtimeInstalled(at: root)
+        }
+        let softwareMB: Int
+        if model.requiresKrakenRuntime {
+            softwareMB = runtimeReady ? 0 : Self.krakenRuntimeMB
+        } else if model.requiresLlamaGGUFRuntime {
+            softwareMB = runtimeReady ? 0 : Self.llamaRuntimeMB
+        } else if model.requiresONNXRuntime {
+            softwareMB = runtimeReady ? 0 : Self.onnxRuntimeMB
+        } else if model.requiresTesseractRuntime {
+            softwareMB = runtimeReady ? 0 : Self.tesseractRuntimeMB
+        } else if model.requiresIndraRuntime {
+            softwareMB = runtimeReady ? 0 : Self.indraRuntimeMB
+        } else if model.requiresCompactRuntime,
+                  !(model.docLangConvert ? Self.doclingRuntimeInstalled(at: root) : Self.compactRuntimeInstalled(at: root)) {
+            softwareMB = Self.compactRuntimeMB
+        } else {
+            softwareMB = runtimeReady ? 0 : Int(ManagedOCRModel.softwareGB * 1000)
+        }
+        let totalStagingMB = Int((model.stagingGB * 1000).rounded(.up))
+        let alreadyOnDiskMB = Int(downloadedBytes(model) / 1_000_000)
+        var weightsMB = Self.hasDownloadedWeights(model, storage: storage) ? 0 : max(0, totalStagingMB - alreadyOnDiskMB)
+        // Reserve remaining staging headroom for other active installs (e.g. a quantized install waiting to convert).
+        for other in activeInstallModels where other != model && !Self.hasDownloadedWeights(other, storage: storage) {
+            let otherTotal = Int((other.stagingGB * 1000).rounded(.up))
+            let otherOnDisk = Int(downloadedBytes(other) / 1_000_000)
+            weightsMB += max(0, otherTotal - otherOnDisk)
+        }
+        return Self.checkDiskSpace(weightsMB: weightsMB, softwareMB: softwareMB,
+                                   internalDisk: root, weightsLocation: weights,
+                                   sharedDisk: Self.sharesVolume(weights, root),
+                                   availableBytes: availableBytes(at:))
+    }
+
+    func isExternalVolume(_ location: URL) -> Bool {
+#if DEBUG
+        if let override = externalVolumeOverride { return override(location) }
+#endif
+        let target = Self.existingDirectory(for: location)
+        if let values = try? target.resourceValues(forKeys: [.volumeIsInternalKey, .volumeIsLocalKey]) {
+            if values.volumeIsLocal == false || values.volumeIsInternal == false { return true }
+        }
+        return !Self.sharesVolume(target, root)
+    }
+
+    func effectiveLoadTimeout(for weights: URL) -> Duration {
+        isExternalVolume(weights) ? externalLoadTimeout : loadTimeout
+    }
+
+    /// Installs the shared runtime if it is missing, then the model's pinned weights. `step` says which part is running
+    /// and how far the download has come. One install runs at a time; another waits (`.waiting`) until it ends.
+    func install(_ model: Model, step: @escaping (InstallStep) -> Void) async throws {
+        guard !changingFolder else { throw LocalModelStorage.Failure.busy }
+        storageUsers += 1
+        defer { storageUsers -= 1 }
+        guard model.peakGB <= effectiveMemoryCeilingGB(for: model) else { throw Failure.tooLarge }
+        if model.requiresTesseractRuntime, interpreterOverride == nil, Self.tesseractBinary(at: root) == nil {
+            throw Failure.software
+        }
+        guard let script else { throw Failure.runtime }
+        let started = generation
+        if installingModel != nil || activeInstallModels.contains(model) || removing { step(.waiting) }
+        while installingModel != nil || activeInstallModels.contains(model) || removing { try await wait() }
+        guard started == generation else { throw Failure.stopped }
+        _ = try weightsRoot(model)
+        if let spaceIssue = try spaceError(for: model) { throw Failure.insufficientSpace(spaceIssue) }
+        activeInstallModels.insert(model)
+        defer {
+            finishingInstalls.removeValue(forKey: model)
+            activeInstallModels.remove(model)
+            wakeAll()
+        }
+        var holdsInstallSlot = true
+        installingModel = model
+        func releaseInstallSlot() {
+            guard holdsInstallSlot else { return }
+            holdsInstallSlot = false
+            if installingModel == model {
+                installingModel = nil
+                downloadFraction = nil
+            }
+            wakeAll()
+        }
+        defer { releaseInstallSlot() }
+        func reportFinishing(_ phase: InstallStep) {
+            finishingInstalls[model] = phase
+            step(phase)
+        }
+        func report(_ fraction: Double) {
+            guard holdsInstallSlot else { return }
+            // Quantization replaces the larger source cache with smaller weights.
+            let highWater = max(downloadFraction ?? 0, fraction)
+            downloadFraction = highWater
+            step(.model(highWater))
+        }
+#if DEBUG
+        // UI tests take the real install turn, but never fetch software or weights.
+        if ProcessorUITestConfiguration.standsInManagedDownload {
+            if ProcessInfo.processInfo.arguments.contains("-APUITestOfflineDownload") {
+                throw URLError(.notConnectedToInternet)
+            }
+            if ProcessInfo.processInfo.arguments.contains("-APUITestManagedDownloadConvert"),
+               let bits = model.quantizeBits, bits > 0 {
+                report(1.0)
+                reportFinishing(.waitingForReading)
+                releaseInstallSlot()
+                try await withExclusiveInstallTurn(started: started, converting: root.appending(path: "env").path) {
+                    reportFinishing(.preparing)
+                    if !standInConversionCancelledOnce.contains(model) {
+                        standInConversionCancelledOnce.insert(model)
+                        try await Task.sleep(for: .seconds(24 * 3600))
+                        throw CancellationError()
+                    }
+                    try await Task.sleep(for: .milliseconds(300))
+                }
+                try Task.checkCancellation()
+                guard started == generation else { throw Failure.stopped }
+                try FileManager.default.createDirectory(at: try weightsRoot(model), withIntermediateDirectories: true)
+                try markInstalled(model)
+                return
+            }
+            let simulatesReadingWait = ProcessInfo.processInfo.arguments.contains("-APUITestManagedDownloadReadingWait")
+            for percent in 1...(simulatesReadingWait ? 6 : 50) {
+                report(Double(percent) / 100)
+                try await Task.sleep(for: .seconds(1))
+            }
+            if simulatesReadingWait {
+                reportFinishing(.waitingForReading)
+                releaseInstallSlot()
+            }
+            try await Task.sleep(for: .seconds(24 * 3600))
+            throw CancellationError()
+        }
+#endif
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let uv = root.appending(path: "uv-aarch64-apple-darwin/uv")
+        if !FileManager.default.isExecutableFile(atPath: uv.path) {
+            let archive = root.appending(path: "uv.tar.gz")
+            let (data, response) = try await URLSession.shared.data(from: Self.uvURL)
+            try Task.checkCancellation()
+            guard started == generation else { throw Failure.stopped }
+            guard (response as? HTTPURLResponse)?.statusCode == 200,
+                  SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == Self.uvDigest else {
+                throw Failure.installer
+            }
+            try data.write(to: archive, options: .atomic)
+            try await run(URL(fileURLWithPath: "/usr/bin/tar"), ["-xzf", archive.path, "uv-aarch64-apple-darwin/uv"],
+                          model: model, timeout: 30, failure: .installer)
+        }
+
+        step(.software)
+        let preparingKraken = model.requiresKrakenRuntime && !Self.krakenRuntimeInstalled(at: root) && interpreterOverride == nil
+        let preparingLlama = model.requiresLlamaGGUFRuntime && !Self.llamaRuntimeInstalled(at: root) && interpreterOverride == nil
+        let preparingONNX = model.requiresONNXRuntime && !Self.onnxRuntimeInstalled(at: root) && interpreterOverride == nil
+        let preparingTesseract = model.requiresTesseractRuntime && !Self.tesseractRuntimeInstalled(at: root) && interpreterOverride == nil
+        let preparingIndra = model.requiresIndraRuntime && !Self.indraRuntimeInstalled(at: root) && interpreterOverride == nil
+        let preparingCompact = model.requiresCompactRuntime && !Self.compactRuntimeInstalled(at: root)
+        let environment: URL
+        let installerPython: URL
+        if model.requiresKrakenRuntime {
+            environment = Self.krakenEnvironment(root)
+            installerPython = interpreterOverride ?? environment.appending(path: "bin/python")
+        } else if model.requiresLlamaGGUFRuntime {
+            environment = Self.llamaEnvironment(root)
+            installerPython = interpreterOverride ?? environment.appending(path: "bin/python")
+        } else if model.requiresONNXRuntime {
+            environment = Self.onnxEnvironment(root)
+            installerPython = interpreterOverride ?? environment.appending(path: "bin/python")
+        } else if model.requiresTesseractRuntime {
+            environment = Self.tesseractEnvironment(root)
+            installerPython = interpreterOverride ?? environment.appending(path: "bin/python")
+        } else if model.requiresIndraRuntime {
+            environment = Self.indraEnvironment(root)
+            installerPython = interpreterOverride ?? environment.appending(path: "bin/python")
+        } else if preparingCompact {
+            environment = Self.compactEnvironment(root)
+            installerPython = environment.appending(path: "bin/python")
+        } else {
+            environment = pythonEnvironment
+            installerPython = python
+        }
+        let standardReadyFile = environment.path == Self.standardEnvironment(root).path
+            ? environment.appending(path: "ready") : nil
+        let krakenReadyFile = model.requiresKrakenRuntime && interpreterOverride == nil
+            ? environment.appending(path: "ready") : nil
+        let llamaEnvReadyFile = model.requiresLlamaGGUFRuntime && interpreterOverride == nil
+            ? environment.appending(path: "ready") : nil
+        let onnxReadyFile = model.requiresONNXRuntime && interpreterOverride == nil
+            ? environment.appending(path: "ready") : nil
+        let tesseractReadyFile = model.requiresTesseractRuntime && interpreterOverride == nil
+            ? environment.appending(path: "ready") : nil
+        let indraReadyFile = model.requiresIndraRuntime && interpreterOverride == nil
+            ? environment.appending(path: "ready") : nil
+        let needsDocLangPackage = model.docLangConvert && interpreterOverride == nil
+            && !Self.hasDoclingMarker(in: environment)
+        let needsEnvironment = !FileManager.default.isExecutableFile(atPath: installerPython.path)
+        let needsPackages = preparingKraken || preparingONNX || preparingTesseract || preparingIndra || preparingCompact || needsDocLangPackage
+            || (!model.requiresKrakenRuntime && !model.requiresLlamaGGUFRuntime && !model.requiresONNXRuntime && !model.requiresTesseractRuntime && !model.requiresIndraRuntime && !Self.compactRuntimeInstalled(at: root))
+        if needsEnvironment || needsPackages || preparingLlama {
+            while convertingEnvironment == environment.path || servingEnvironment == environment.path {
+                guard started == generation else { throw Failure.stopped }
+                try await wait()
+            }
+            try Task.checkCancellation()
+            guard started == generation else { throw Failure.stopped }
+            settingUpEnvironment = environment.path
+            defer {
+                settingUpEnvironment = nil
+                wakeAll()
+            }
+            if needsEnvironment {
+                if preparingCompact {
+                    for marker in [environment.appending(path: "ready"), Self.doclingMarker(in: environment)]
+                        where FileManager.default.fileExists(atPath: marker.path) {
+                        try FileManager.default.removeItem(at: marker)
+                    }
+                }
+                if let standardReadyFile, FileManager.default.fileExists(atPath: standardReadyFile.path) {
+                    try FileManager.default.removeItem(at: standardReadyFile)
+                }
+                if let krakenReadyFile, FileManager.default.fileExists(atPath: krakenReadyFile.path) {
+                    try FileManager.default.removeItem(at: krakenReadyFile)
+                }
+                if let llamaEnvReadyFile, FileManager.default.fileExists(atPath: llamaEnvReadyFile.path) {
+                    try FileManager.default.removeItem(at: llamaEnvReadyFile)
+                }
+                if let onnxReadyFile, FileManager.default.fileExists(atPath: onnxReadyFile.path) {
+                    try FileManager.default.removeItem(at: onnxReadyFile)
+                }
+                if let tesseractReadyFile, FileManager.default.fileExists(atPath: tesseractReadyFile.path) {
+                    try FileManager.default.removeItem(at: tesseractReadyFile)
+                }
+                if let indraReadyFile, FileManager.default.fileExists(atPath: indraReadyFile.path) {
+                    try FileManager.default.removeItem(at: indraReadyFile)
+                }
+                try await run(uv, ["venv", "--no-config", "--no-project", "--managed-python", "--python", "3.12.13",
+                                   environment.path], model: model, timeout: 600, failure: .software)
+            }
+            if let llamaEnvReadyFile, !FileManager.default.fileExists(atPath: llamaEnvReadyFile.path) {
+                try Data().write(to: llamaEnvReadyFile, options: .atomic)
+            }
+            if preparingLlama {
+                let llamaDir = Self.llamaRuntimeDir(root)
+                let llamaReady = llamaDir.appending(path: "ready")
+                if !FileManager.default.fileExists(atPath: llamaReady.path)
+                    || !FileManager.default.isExecutableFile(atPath: Self.llamaServerBinary(root).path) {
+                    let archive = root.appending(path: "llama-\(Self.llamaTag).tar.gz")
+                    let (data, response) = try await URLSession.shared.data(from: Self.llamaURL)
+                    try Task.checkCancellation()
+                    guard started == generation else { throw Failure.stopped }
+                    guard (response as? HTTPURLResponse)?.statusCode == 200,
+                          SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == Self.llamaDigest else {
+                        throw Failure.software
+                    }
+                    try data.write(to: archive, options: .atomic)
+                    defer { try? FileManager.default.removeItem(at: archive) }
+                    let staging = root.appending(path: "llama-cpp-\(Self.llamaTag).staging-\(UUID().uuidString)",
+                                                 directoryHint: .isDirectory)
+                    try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+                    defer { try? FileManager.default.removeItem(at: staging) }
+                    try await run(URL(fileURLWithPath: "/usr/bin/tar"), ["-xzf", archive.path, "-C", staging.path],
+                                  model: model, timeout: 120, failure: .software)
+                    let stagedServer = staging.appending(path: "llama-\(Self.llamaTag)/llama-server")
+                    guard !LocalModelStorage.isLink(llamaDir),
+                          !LocalModelStorage.isLink(stagedServer),
+                          FileManager.default.isExecutableFile(atPath: stagedServer.path) else {
+                        throw Failure.software
+                    }
+                    if FileManager.default.fileExists(atPath: llamaDir.path) {
+                        try FileManager.default.removeItem(at: llamaDir)
+                    }
+                    try FileManager.default.moveItem(at: staging, to: llamaDir)
+                    try Data().write(to: llamaReady, options: .atomic)
+                }
+            }
+            if needsPackages {
+                // A standard reader can use the previously installed compact environment.
+                let kind: LocalModelRuntimeKind = environment.path == Self.compactEnvironment(root).path
+                    ? .mlxCompact : model.runtimeKind
+                let arguments = try Self.runtimePackageArguments(for: kind, python: installerPython)
+                try await run(uv, arguments, model: model, timeout: 1200, failure: .software)
+                try Task.checkCancellation()
+                guard started == generation else { throw Failure.stopped }
+                // uv creates Python before pip runs. Only successful setup makes the environment ready.
+                if let standardReadyFile { try Data().write(to: standardReadyFile, options: .atomic) }
+                if let krakenReadyFile { try Data().write(to: krakenReadyFile, options: .atomic) }
+                if let onnxReadyFile { try Data().write(to: onnxReadyFile, options: .atomic) }
+                if let tesseractReadyFile { try Data().write(to: tesseractReadyFile, options: .atomic) }
+                if let indraReadyFile { try Data().write(to: indraReadyFile, options: .atomic) }
+                if kind == .mlxCompact {
+                    try Data().write(to: Self.doclingMarker(in: environment), options: .atomic)
+                }
+            }
+        }
+        // A recognised portable store already has these pinned weights.
+        if !preparingCompact, Self.hasDownloadedWeights(model, storage: storage) {
+            if storage === LocalModelStorage.shared { LocalAIStorageStatus.shared.refresh() }
+            return
+        }
+        report(0)
+        let measureShare: @MainActor () async -> Double = { [weak self] in
+            guard let self else { return 0 }
+            let bytes = await self.downloadedBytesAsync(model)
+            return min(0.99, Double(bytes) / max(1, model.downloadGB * 1_000_000_000))
+        }
+        let progress = Task { @MainActor in
+            while !Task.isCancelled {
+                let value = await measureShare()
+                guard !Task.isCancelled else { break }
+                report(value)
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+        }
+        defer { progress.cancel() }
+        let finishDownload: @MainActor @Sendable (Failure) async throws -> Void = { failure in
+            try await self.run(installerPython, ["-I", script.path, "download"],
+                               model: model, timeout: 7200, failure: failure)
+        }
+        if (model.quantizeBits ?? 0) > 0 || model.requiresKrakenRuntime || model.requiresLlamaGGUFRuntime
+            || model.requiresONNXRuntime || model.requiresTesseractRuntime || model.requiresIndraRuntime {
+            // Staging can overlap reads. Conversion and load validation take the exclusive model
+            // turn after an active stage or request and after the resident model has exited.
+            try await run(installerPython, ["-I", script.path, "stage"], model: model, timeout: 7200, failure: .model)
+            report(await measureShare())
+            progress.cancel()
+            // Free the download slot before waiting for a long reading stage so non-quantized downloads can proceed.
+            reportFinishing(busy || removing || stage != nil ? .waitingForReading : .preparing)
+            releaseInstallSlot()
+            try await withExclusiveInstallTurn(started: started, converting: environment.path) {
+                if finishingInstalls[model] != .preparing { reportFinishing(.preparing) }
+                try await finishDownload((model.quantizeBits ?? 0) > 0 ? .conversion : .model)
+            }
+        } else {
+            try await finishDownload(.model)
+        }
+        progress.cancel()
+        try Task.checkCancellation()
+        guard started == generation else { throw Failure.stopped }
+        if preparingCompact {
+            if busy || removing || stage != nil {
+                downloadFraction = nil
+                reportFinishing(.waitingForReading)
+            }
+            try await activateCompactRuntime(environment, model: model, started: started)
+        } else {
+            try markInstalled(model)
+        }
+        if storage === LocalModelStorage.shared, preparingCompact || storage.externalPath != nil {
+            LocalAIStorageStatus.shared.refresh()
+        }
+    }
+
+    private func markInstalled(_ model: Model) throws {
+        let marker = Self.marker(model, root: try weightsRoot(model))
+        let installed = marker.deletingLastPathComponent()
+        if !FileManager.default.fileExists(atPath: installed.path) {
+            try FileManager.default.createDirectory(at: installed, withIntermediateDirectories: false)
+        }
+        try Data().write(to: marker, options: .atomic)
+    }
+
+    /// Prepare the new environment without modifying the running worker's libraries.
+    /// Switch only after a validated install and after an active reading stage ends.
+    private func activateCompactRuntime(_ environment: URL, model: Model, started: Int) async throws {
+        try await withExclusiveInstallTurn(started: started) {
+            try markInstalled(model)
+            try Data().write(to: environment.appending(path: "ready"), options: .atomic)
+        }
+    }
+
+    private func withExclusiveInstallTurn(started: Int, converting environment: String? = nil,
+                                          _ work: @MainActor () async throws -> Void) async throws {
+        while busy || removing || stage != nil || (environment != nil && settingUpEnvironment == environment) {
+            guard started == generation else { throw Failure.stopped }
+            try await wait()
+        }
+        try Task.checkCancellation()
+        guard started == generation else { throw Failure.stopped }
+        busy = true
+        convertingEnvironment = environment
+        defer {
+            convertingEnvironment = nil
+            release()
+        }
+        try await unload()
+        try Task.checkCancellation()
+        guard started == generation else { throw Failure.stopped }
+        try await work()
+    }
+
+    /// Removes only this store's weights and marker, stopping the model first if loaded.
+    /// Keep the shared runtime if weights in another folder could still need it.
+    /// Refused while this model is being installed.
+    /// It takes the supervisor's turn first: no read or stage runs while it deletes, no install starts, and a read
+    /// waiting for the model afterwards finds it not installed. Another model's install may go on meanwhile.
+    func remove(_ model: Model) async throws {
+        guard !changingFolder else { throw LocalModelStorage.Failure.busy }
+        storageUsers += 1
+        defer { storageUsers -= 1 }
+        guard !activeInstallModels.contains(model), !model.requiresCompactRuntime || activeInstallModels.isEmpty else { throw Failure.installing }
+        evict(model)
+        while busy || removing || stage != nil { try await wait() }
+        guard !activeInstallModels.contains(model), !model.requiresCompactRuntime || activeInstallModels.isEmpty else { throw Failure.installing }
+        busy = true
+        removing = true
+        defer {
+            removing = false
+            release()
+        }
+        // A read queued before the removal may have loaded it again meanwhile.
+        evict(model)
+        try await drainRetiring()
+        let fm = FileManager.default
+        let weights = try weightsRoot(model)
+        let marker = Self.marker(model, root: weights)
+        let store = Self.store(model, root: weights)
+        if fm.fileExists(atPath: marker.path) { try fm.removeItem(at: marker) }
+        if fm.fileExists(atPath: store.path) { try fm.removeItem(at: store) }
+        let mayRemoveCompactRuntime = model.requiresCompactRuntime && !ManagedOCRModel.allCases.contains { candidate in
+            let other = candidate.model
+            return other != model && other.requiresCompactRuntime && Self.hasDownloadedWeights(other, storage: storage)
+        }
+        if mayRemoveCompactRuntime, let unfinished = unfinishedCompactEnvironment {
+            try fm.removeItem(at: unfinished)
+        }
+        if model.requiresKrakenRuntime,
+           settingUpEnvironment != Self.krakenEnvironment(root).path,
+           !activeInstallModels.contains(where: \.requiresKrakenRuntime),
+           let unfinished = unfinishedKrakenEnvironment {
+            try fm.removeItem(at: unfinished)
+        }
+        if model.requiresLlamaGGUFRuntime,
+           settingUpEnvironment != Self.llamaEnvironment(root).path,
+           !activeInstallModels.contains(where: \.requiresLlamaGGUFRuntime) {
+            if let unfinished = unfinishedLlamaEnvironment { try fm.removeItem(at: unfinished) }
+            if let unfinishedDir = unfinishedLlamaRuntimeDir { try fm.removeItem(at: unfinishedDir) }
+            let archive = root.appending(path: "llama-\(Self.llamaTag).tar.gz")
+            if fm.fileExists(atPath: archive.path) { try? fm.removeItem(at: archive) }
+            if let entries = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
+                let prefix = "llama-cpp-\(Self.llamaTag).staging-"
+                for entry in entries where entry.lastPathComponent.hasPrefix(prefix) && !LocalModelStorage.isLink(entry) {
+                    try? fm.removeItem(at: entry)
+                }
+            }
+        }
+        if model.requiresONNXRuntime,
+           settingUpEnvironment != Self.onnxEnvironment(root).path,
+           !activeInstallModels.contains(where: \.requiresONNXRuntime),
+           let unfinished = unfinishedONNXEnvironment {
+            try fm.removeItem(at: unfinished)
+        }
+        if model.requiresTesseractRuntime,
+           settingUpEnvironment != Self.tesseractEnvironment(root).path,
+           !activeInstallModels.contains(where: \.requiresTesseractRuntime),
+           let unfinished = unfinishedTesseractEnvironment {
+            try fm.removeItem(at: unfinished)
+        }
+        if model.requiresIndraRuntime,
+           settingUpEnvironment != Self.indraEnvironment(root).path,
+           !activeInstallModels.contains(where: \.requiresIndraRuntime),
+           let unfinished = unfinishedIndraEnvironment {
+            try fm.removeItem(at: unfinished)
+        }
+        guard !storage.keepRuntime, weights == root else { return }
+        // An upgrade keeps the previous environment available for rollback.
+        // When removing its compact reader, restore that environment only after
+        // any worker using the new libraries has exited.
+        let compact = Self.compactEnvironment(root)
+        if mayRemoveCompactRuntime, Self.compactRuntimeInstalled(at: root),
+           Self.environmentReady(Self.standardEnvironment(root)),
+           !LocalModelStorage.isLink(compact) {
+            try await unload()
+            try fm.removeItem(at: compact.appending(path: "ready"))
+            try fm.removeItem(at: compact)
+        }
+        guard activeInstallModels.isEmpty, resident == nil, fm.fileExists(atPath: root.path) else { return }
+        let installedPath = root.appending(path: "installed").path
+        let cachePath = root.appending(path: "model-store/hub").path
+        // An interrupted download has a cache directory but no installed marker.
+        // Leave the shared folder alone if another model's data may still be there.
+        let installed = fm.fileExists(atPath: installedPath) ? try fm.contentsOfDirectory(atPath: installedPath) : []
+        let cached = fm.fileExists(atPath: cachePath) ? try fm.contentsOfDirectory(atPath: cachePath) : []
+        if installed.isEmpty, !cached.contains(where: { $0.hasPrefix("models--") }) {
+            try fm.removeItem(at: root)
+        }
+    }
+
+    private var activeInstallCancellers: [UUID: LocalAgentClient.ProcessCanceller] = [:]
+    private var activeExternalCancel: (() -> Void)?
+
+    private func run(_ binary: URL, _ arguments: [String], model: Model, timeout: TimeInterval,
+                     failure: Failure) async throws {
+        try Task.checkCancellation()
+        let cancellerID = UUID()
+        let canceller = LocalAgentClient.ProcessCanceller()
+        activeInstallCancellers[cancellerID] = canceller
+        defer { activeInstallCancellers.removeValue(forKey: cancellerID) }
+        let result = await LocalAgentClient.runAsync(binaryPath: binary.path, args: arguments, stdinText: "",
+                                                     timeout: timeout, currentDirectory: root,
+                                                     environment: try environment(model), preserveEnvironment: true,
+                                                     canceller: canceller)
+        try Task.checkCancellation()
+        _ = try weightsRoot(model)
+        guard result.exitCode == 0, !result.timedOut else { throw failure }
+    }
+
+    // MARK: - Reading
+
+    /// One image and prompt through `model`, loading it first (and stopping another) if needed. The reply's text,
+    /// empty when the reply reached `maxTokens`. `proceed` is asked again once the read has its turn and once the model
+    /// is loaded (the caller's reader may have been turned off meanwhile); false fails the read as `stopped`.
+    func read(_ model: Model, image: Data, prompt: String, maxTokens: Int, timeout: TimeInterval,
+              proceed: @escaping () -> Bool = { true }) async throws -> String {
+        try await withWorker(model, proceed: proceed) { child, wanted in
+            guard let port = child.port else { throw Failure.reader }
+            var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/read")!, timeoutInterval: timeout)
+            request.httpMethod = "POST"
+            request.setValue(child.secret, forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: [
+                "image": image.base64EncodedString(), "prompt": prompt, "max_tokens": maxTokens,
+            ])
+            let (data, response) = try await session.data(for: request)
+            guard wanted() else { throw Failure.stopped }
+            guard (response as? HTTPURLResponse)?.statusCode == 200, resident === child,
+                  let text = (try JSONSerialization.jsonObject(with: data) as? [String: String])?["text"] else {
+                throw Failure.reader
+            }
+            return text
+        }
+    }
+
+    /// The model's worker as an OpenAI-compatible chat-completions server (W49.proc-managed-local-ocr), for the clients
+    /// that already speak that API to a model on this Mac: `body` gets the endpoint and the per-launch secret to send as
+    /// the Authorization header, and runs with the model loaded and the supervisor's turn held, so no other read starts
+    /// beside it. A transport failure (the worker died, or the request timed out with the worker still writing) stops
+    /// the worker, so the next request starts a fresh one.
+    func withEndpoint<T: Sendable>(_ model: Model, proceed: @escaping () -> Bool = { true },
+                                   _ body: @Sendable (URL, String) async throws -> T) async throws -> T {
+        // A model removed (or never installed) is not started: there is nothing on disk for it to load.
+        guard isInstalled(model) else { throw Failure.runtime }
+        return try await withWorker(model, proceed: { self.isInstalled(model) && proceed() }) { child, wanted in
+            guard let port = child.port else { throw Failure.reader }
+            let value = try await body(URL(string: "http://127.0.0.1:\(port)/v1/chat/completions")!, child.secret)
+            guard wanted() else { throw Failure.stopped }
+            return value
+        }
+    }
+
+    /// True when `model` can run immediately without waiting on an active stage/worker, live capture, or evicting
+    /// a different resident model (W52.proc-pipeline-efficiency-implement WP-1b).
+    func canUseWithoutEviction(_ model: Model) -> Bool {
+        guard !busy, !removing, !changingFolder, liveCaptures.isEmpty, stage == nil, pendingTurns == 0,
+              settingUpEnvironment != pythonEnvironment(for: model).path else { return false }
+        if let resident, resident.model != model, resident.process.isRunning { return false }
+        return true
+    }
+
+    /// Runs a lightweight script/orientation/RTL pre-pass probe against a supervised Indra 1.2 worker's
+    /// `/v1/script-probe` endpoint (W52.proc-local-full-indra-and-script-router). Returns the raw JSON payload.
+    /// Pass `allowEviction: false` for advisory background shadow probes so they never evict or contend with an
+    /// active OCR/tagging/Live-Capture model.
+    func probeScript(_ model: Model, image: Data, timeout: TimeInterval = 30,
+                     allowEviction: Bool = true,
+                     proceed: @escaping () -> Bool = { true }) async throws -> Data {
+        return try await postIndraProbe(model, endpointPath: "/v1/script-probe", image: image, timeout: timeout,
+                                        allowEviction: allowEviction, proceed: proceed)
+    }
+
+    /// Runs a lightweight fine-deskew / line-angle-spread geometry probe against a supervised Indra 1.2 worker's
+    /// `/v1/geometry-probe` endpoint (W52.proc-local-selective-cascade-and-dewarp). Returns the raw JSON payload.
+    func probeGeometry(_ model: Model, image: Data, timeout: TimeInterval = 30,
+                       proceed: @escaping () -> Bool = { true }) async throws -> Data {
+        try await postIndraProbe(model, endpointPath: "/v1/geometry-probe", image: image, timeout: timeout, proceed: proceed)
+    }
+
+    /// Runs structured layout, reading-order, and table-grid (`det`/`order`/`tsr_split`/`tsr_rel`) extraction
+    /// against a supervised Indra 1.2 worker's `/v1/layout-table-probe` endpoint (W52.proc-local-layout-tables-specialists).
+    func probeLayoutTable(_ model: Model, image: Data, timeout: TimeInterval = 45,
+                          proceed: @escaping () -> Bool = { true }) async throws -> Data {
+        try await postIndraProbe(model, endpointPath: "/v1/layout-table-probe", image: image, timeout: timeout, proceed: proceed)
+    }
+
+    private func postIndraProbe(_ model: Model, endpointPath: String, image: Data, timeout: TimeInterval,
+                                allowEviction: Bool = true,
+                                proceed: @escaping () -> Bool) async throws -> Data {
+        guard isInstalled(model) else { throw Failure.runtime }
+        return try await withWorker(model, allowEviction: allowEviction,
+                                    proceed: { self.isInstalled(model) && proceed() }) { child, wanted in
+            guard let port = child.port else { throw Failure.reader }
+            var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)\(endpointPath)")!, timeoutInterval: timeout)
+            request.httpMethod = "POST"
+            request.setValue(child.secret, forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: [
+                "image": image.base64EncodedString(),
+            ])
+            let (data, response) = try await session.data(for: request)
+            guard wanted() else { throw Failure.stopped }
+            guard (response as? HTTPURLResponse)?.statusCode == 200, resident === child else {
+                throw Failure.reader
+            }
+            return data
+        }
+    }
+
+    func observeResident(in metrics: StageMetrics) {
+        if let resident { metrics.observe(resident.process, loaded: false) }
+    }
+
+    /// Takes the turn for `model`, loading it first (and stopping another) if needed, then runs `body` with its worker.
+    /// `wanted` is false once the read is no longer wanted (stopped, turned off, or `proceed` says so).
+    private func withWorker<T>(_ model: Model, allowEviction: Bool = true, proceed: @escaping () -> Bool,
+                               _ body: @MainActor (Worker, () -> Bool) async throws -> T) async throws -> T {
+        guard !changingFolder else { throw LocalModelStorage.Failure.busy }
+        storageUsers += 1
+        defer { storageUsers -= 1 }
+        let started = generation
+        let evicted = evictions[model, default: 0]
+        let wanted = { started == self.generation && evicted == self.evictions[model, default: 0] && proceed() }
+        try await acquire(model, allowEviction: allowEviction)
+        defer {
+            servingEnvironment = nil
+            release()
+        }
+        guard wanted() else { throw Failure.stopped }
+        if interpreterOverride == nil {
+            if model.docLangConvert && !Self.doclingRuntimeInstalled(at: root) { throw Failure.runtime }
+            if storage.externalPath != nil && !Self.isRuntimeInstalled(model.runtimeKind, at: root) {
+                throw Failure.runtime
+            }
+        }
+        if let current = stage, current.model == model, current.loadFailed { throw Failure.start }
+        let child: Worker
+        do { child = try await worker(for: model, wanted: wanted) } catch Failure.tooLarge {
+            throw Failure.tooLarge
+        } catch {
+            try? await unload()
+            throw wanted() ? error : Failure.stopped
+        }
+        do {
+            try Task.checkCancellation()
+            guard wanted() else { throw Failure.stopped }
+            let metrics = StageMetrics.current
+            metrics?.observe(child.process, loaded: false)
+            metrics?.call(model.name)
+            defer { metrics?.sample() }
+            return try await StageMetrics.$managedRequest.withValue(true) { try await body(child, wanted) }
+        } catch {
+            let shouldUnload: Bool = {
+                if !child.process.isRunning { return true }
+                if error is CancellationError { return false }
+                if error is URLError { return true }
+                if let failure = error as? Failure {
+                    switch failure {
+                    case .reader, .start: return true
+                    default: return false
+                    }
+                }
+                return false
+            }()
+            if shouldUnload, resident === child { try? await unload() }
+            throw wanted() ? error : Failure.stopped
+        }
+    }
+
+    /// Keeps `model` loaded once a read in `body` has run and makes other models wait for the stage to end.
+    /// An external server call from inside the stage still unloads the worker before sending. A stage that takes
+    /// neither kind of turn leaves any resident worker to its keep-alive.
+    func withStage<T>(_ model: Model, _ body: () async throws -> T) async throws -> T {
+        guard !changingFolder else { throw LocalModelStorage.Failure.busy }
+        storageUsers += 1
+        defer { storageUsers -= 1 }
+        while let pinned = stage, pinned.model != model { try await wait() }
+        let scope = UUID()
+        if stage == nil { stage = (model, [], false, false) }
+        stage?.scopes.insert(scope)
+        note("stage \(model.name)")
+        defer { endStage(scope) }
+        return try await Self.$stageScope.withValue(scope) { try await body() }
+    }
+
+    /// Keep an installed worker resident between requests without changing how each request handles an
+    /// unavailable model or storage transition. A cancelled wait never starts the pass.
+    func withInstalledStage(_ model: Model?, _ body: () async -> Void) async {
+        guard !Task.isCancelled else { return }
+        if let model, isInstalled(model) {
+            do {
+                try await withStage(model, body)
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+            }
+        }
+        await body()
+    }
+
+    /// Runs an external large-memory process (such as VisionOCRKit's `HandPlacer`, ~4.6–6.8 GB PyTorch) alone against
+    /// the supervisor's MLX worker (W49.proc-s059-verify / S-059): waits for any active read or stage to finish, stops
+    /// any resident MLX worker and waits for its process to exit, holds the supervisor's turn while `body` runs on a
+    /// background queue so no MLX worker loads beside it, and releases the turn only after `body` returns.
+    func withExternalModel<T: Sendable>(
+        named name: String,
+        _ body: @escaping @Sendable (@escaping @Sendable () -> Bool) throws -> T
+    ) async throws -> T {
+        let started = generation
+        while busy || removing || stage != nil {
+            guard started == generation else { throw Failure.stopped }
+            try await wait()
+        }
+        guard started == generation else { throw Failure.stopped }
+        busy = true
+        idle?.cancel()
+        idle = nil
+        defer { release() }
+        try await unload()
+        try Task.checkCancellation()
+        guard started == generation else { throw Failure.stopped }
+        note("external \(name)")
+        let cancelled = OSAllocatedUnfairLock(initialState: false)
+        let cancel: @Sendable () -> Void = { cancelled.withLock { $0 = true } }
+        let isCancelled: @Sendable () -> Bool = { cancelled.withLock { $0 } }
+        activeExternalCancel = cancel
+        defer {
+            activeExternalCancel = nil
+            note("external end \(name)")
+        }
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<T, Error>) in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        cont.resume(returning: try body(isCancelled))
+                    } catch {
+                        cont.resume(throwing: error)
+                    }
+                }
+            }
+        } onCancel: {
+            cancel()
+        }
+    }
+
+    /// Waits for active work and any other stage, then lets a loopback server request run after the managed worker
+    /// exits. A caller inside the active stage can borrow its turn for an external request, such as a Gemma label read
+    /// before the stage decides whether it needs its managed fallback. The next managed read loads its worker lazily.
+    func withExternalServerTurn<T: Sendable>(
+        named name: String,
+        _ body: @escaping @Sendable () async throws -> T
+    ) async throws -> T {
+        let started = generation
+        while busy || removing || !stageAllowsExternalServer {
+            guard started == generation else { throw ExternalServerFailure.stopped }
+            try await wait()
+        }
+        try Task.checkCancellation()
+        guard started == generation else { throw ExternalServerFailure.stopped }
+        busy = true
+        defer { release() }
+        do { try await unload() }
+        catch Failure.unload { throw ExternalServerFailure.unload }
+        try Task.checkCancellation()
+        guard started == generation else { throw ExternalServerFailure.stopped }
+        note("external server \(name)")
+        let request = Task {
+            try Task.checkCancellation()
+            return try await body()
+        }
+        activeExternalCancel = { request.cancel() }
+        defer {
+            activeExternalCancel = nil
+            note("external server end \(name)")
+        }
+        let result = await withTaskCancellationHandler {
+            await request.result
+        } onCancel: {
+            request.cancel()
+        }
+        try Task.checkCancellation()
+        guard started == generation else { throw ExternalServerFailure.stopped }
+        return try result.get()
+    }
+
+    private var stageAllowsExternalServer: Bool {
+        guard let stage else { return true }
+        return Self.stageScope.map { stage.scopes.contains($0) } ?? false
+    }
+
+    /// Synchronous off-main bridge for `withExternalModel` (used by `PDFGenerator.handPlacement`, S-059).
+    /// Must never be called on the main thread (the supervisor is `@MainActor`).
+    nonisolated static func runExternalModelSync<T: Sendable>(
+        named name: String,
+        supervisor: LocalModelSupervisor? = nil,
+        isCancelled: @escaping @Sendable () -> Bool = { false },
+        _ body: @escaping @Sendable (@escaping @Sendable () -> Bool) throws -> T
+    ) throws -> T {
+        guard !Thread.isMainThread else { throw Failure.stopped }
+        if isCancelled() { throw CancellationError() }
+        let sema = DispatchSemaphore(value: 0)
+        let box = OSAllocatedUnfairLock<Result<T, Error>?>(initialState: nil)
+        let task = Task { @MainActor in
+            let result: Result<T, Error>
+            do {
+                let target = supervisor ?? LocalModelSupervisor.serving
+                let value = try await target.withExternalModel(named: name, body)
+                result = .success(value)
+            } catch {
+                result = .failure(error)
+            }
+            box.withLock { $0 = result }
+            sema.signal()
+        }
+        while sema.wait(timeout: .now() + .milliseconds(50)) == .timedOut {
+            if isCancelled() { task.cancel() }
+        }
+        let outcome = box.withLock { $0 } ?? .failure(CancellationError())
+        return try outcome.get()
+    }
+
+    private func endStage(_ scope: UUID) {
+        stage?.scopes.remove(scope)
+        guard let pinned = stage, pinned.scopes.isEmpty else { return }
+        stage = nil
+        note("stage end \(pinned.model.name)")
+        wakeAll()
+        scheduleIdle()
+        applyPendingPressure()
+    }
+
+    // MARK: - Live Capture and stopping
+
+    /// A Live Capture session started receiving: a loaded model stays longer between labels.
+    func liveCaptureBegan(_ owner: AnyObject) {
+        liveCaptures.insert(ObjectIdentifier(owner))
+        scheduleIdle()
+    }
+
+    func liveCaptureEnded(_ owner: AnyObject) {
+        liveCaptures.remove(ObjectIdentifier(owner))
+        scheduleIdle()
+    }
+
+    /// Stops `model` if it is loaded (its reader was turned off); reads waiting for it fail as `stopped`.
+    func evict(_ model: Model) {
+        evictions[model, default: 0] += 1
+        guard let child = resident, child.model == model else { return }
+        resident = nil
+        retire(child)
+    }
+
+    /// A detached weights volume affects managed work only. The user's separate
+    /// server and other local tools can finish their turn.
+    func weightsUnavailable() {
+        for canceller in activeInstallCancellers.values { canceller.cancel() }
+        if let child = resident { evict(child.model) }
+    }
+
+    /// Cancels installs and synchronously drains serving workers when the app quits.
+    func stopAll() {
+        generation += 1
+        for canceller in activeInstallCancellers.values { canceller.cancel() }
+        activeInstallCancellers.removeAll()
+        activeExternalCancel?()
+        activeExternalCancel = nil
+        idle?.cancel()
+        idle = nil
+        if let child = resident {
+            resident = nil
+            retire(child)
+        }
+        // A timer cannot finish after the app exits. Include workers already retired
+        // by an eviction, failed load or memory-pressure event.
+        // Give the worker time to finish its normal cleanup before escalating,
+        // matching the subscription process registry's shutdown grace.
+        let grace = ContinuousClock.now + .milliseconds(1500)
+        let deadline = grace + .seconds(1)
+        reapRetiring()
+        while !retiring.isEmpty && ContinuousClock.now < deadline {
+            usleep(20_000)
+            reapRetiring(force: ContinuousClock.now >= grace)
+        }
+        if !retiring.isEmpty { note("Local model process group did not exit during shutdown") }
+        wakeAll()
+    }
+
+    /// A warning stops an idle model unless a stage is holding it; critical pressure stops it either way. Pressure that
+    /// comes during a read (or a warning during a stage) waits for it to finish: the source fires once per change.
+    private func memoryPressure(critical: Bool) {
+        guard let child = resident else { pendingPressure = nil; return }
+        if busy || (!critical && holds(child)) {
+            pendingPressure = critical || pendingPressure == true
+            return
+        }
+        pendingPressure = nil
+        note("pressure \(child.model.name)")
+        resident = nil
+        retire(child)
+    }
+
+    private func applyPendingPressure() {
+        guard let critical = pendingPressure else { return }
+        pendingPressure = nil
+        memoryPressure(critical: critical)
+    }
+
+    /// A stage that has read with this worker's model keeps it.
+    private func holds(_ child: Worker) -> Bool {
+        guard let stage else { return false }
+        return stage.used && stage.model == child.model
+    }
+
+    // MARK: - Arbitration
+
+    private func acquire(_ model: Model, allowEviction: Bool) async throws {
+        let modelEnvPath = pythonEnvironment(for: model).path
+        // Check at acquisition so an advisory probe cannot queue or evict after a caller gets here first.
+        if !allowEviction && !canUseWithoutEviction(model) { throw Failure.stopped }
+        while busy || settingUpEnvironment == modelEnvPath || (stage.map { $0.model != model } ?? false) {
+            try await wait()
+        }
+        try Task.checkCancellation()
+        busy = true
+        servingEnvironment = modelEnvPath
+        if stage?.model == model { stage?.used = true }
+        idle?.cancel()
+        idle = nil
+    }
+
+    private func release() {
+        busy = false
+        wakeAll()
+        scheduleIdle()
+        applyPendingPressure()
+    }
+
+    private func wait() async throws {
+        pendingTurns += 1
+        defer { pendingTurns -= 1 }
+        let id = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+                if Task.isCancelled { cont.resume(throwing: CancellationError()) } else { waiters.append((id, cont)) }
+            }
+        } onCancel: {
+            Task { @MainActor in self.cancelWaiter(id) }
+        }
+    }
+
+    private func cancelWaiter(_ id: UUID) {
+        guard let i = waiters.firstIndex(where: { $0.id == id }) else { return }
+        waiters.remove(at: i).cont.resume(throwing: CancellationError())
+    }
+
+    /// Each waiter checks again in turn; the first that can go takes the turn and the rest wait again, in order.
+    private func wakeAll() {
+        let woken = waiters
+        waiters = []
+        for waiter in woken { waiter.cont.resume() }
+    }
+
+    private func scheduleIdle() {
+        idle?.cancel()
+        idle = nil
+        guard let child = resident, !busy, !holds(child) else { return }
+        let wait = liveCaptures.isEmpty ? keepAliveIdle : keepAliveLiveCapture
+        let started = generation
+        idle = Task { [weak self] in
+            try? await Task.sleep(for: wait)
+            guard !Task.isCancelled, let self, !self.busy, started == self.generation,
+                  let child = self.resident, !self.holds(child) else { return }
+            self.note("idle \(child.model.name)")
+            self.resident = nil
+            self.retire(child)
+        }
+    }
+
+    // MARK: - Workers
+
+    private func worker(for model: Model, wanted: () -> Bool) async throws -> Worker {
+        let weights = try weightsRoot(model)
+        if let resident, resident.model == model, resident.process.isRunning, resident.port != nil { return resident }
+        guard model.peakGB <= effectiveMemoryCeilingGB(for: model) else { throw Failure.tooLarge }
+        try await unload()
+        // Stopped or turned off while the old worker exited: load nothing.
+        guard wanted() else { throw Failure.stopped }
+        guard let script else { throw Failure.runtime }
+        // Return free image arenas before allocating the next model's wired pages.
+        malloc_zone_pressure_relief(nil, 0)
+        let child = Worker(model: model)
+        child.process.executableURL = python(for: model)
+        child.process.arguments = ["-I", script.path, "serve"]
+        child.process.currentDirectoryURL = root
+        child.process.environment = try environment(model).merging([
+            "ARCHIVE_MODEL_SECRET": child.secret, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
+            "KRAKEN_OFFLINE": "1",
+        ]) { _, new in new }
+        child.process.standardInput = child.parent
+        child.process.standardOutput = child.output
+        child.process.standardError = FileHandle.nullDevice
+        let secret = child.secret
+        child.output.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            if data.isEmpty { handle.readabilityHandler = nil; return }
+            Task { @MainActor [weak self] in self?.acceptAnnouncement(data, secret: secret) }
+        }
+        do { try child.process.run() } catch {
+            child.output.fileHandleForReading.readabilityHandler = nil
+            if wanted(), stage?.model == model { stage?.loadFailed = true }
+            throw Failure.start
+        }
+        child.recordProcessGroup()
+        resident = child
+        StageMetrics.current?.observe(child.process, loaded: true)
+        note("load \(model.name)")
+        let deadline = ContinuousClock.now + effectiveLoadTimeout(for: weights)
+        while child.port == nil, resident === child, child.process.isRunning, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        guard resident === child, child.process.isRunning, child.port != nil else {
+            // Only poison the stage on a genuine load failure (timeout or crash), not an external unload/pressure.
+            if resident === child, wanted(), stage?.model == model { stage?.loadFailed = true }
+            throw Failure.start
+        }
+        return child
+    }
+
+    private func acceptAnnouncement(_ data: Data, secret: String) {
+        guard let worker = resident, worker.secret == secret, worker.port == nil else { return }
+        worker.line += String(decoding: data, as: UTF8.self)
+        // Only complete lines count. Keep at most an incomplete trailing line.
+        if let newline = worker.line.lastIndex(of: "\n") {
+            for line in worker.line[...newline].split(separator: "\n") {
+                if line.hasPrefix("ARCHIVE_MODEL_CHILD_PID "),
+                   let pid = pid_t(line.dropFirst("ARCHIVE_MODEL_CHILD_PID ".count)),
+                   pid > 1, pid != getpid(), pid != worker.process.processIdentifier,
+                   let group = worker.processGroup, getpgid(pid) == group {
+                    worker.childPID = pid
+                } else if line.hasPrefix("ARCHIVE_MODEL_PORT "),
+                          let port = UInt16(line.dropFirst("ARCHIVE_MODEL_PORT ".count)), port != 0 {
+                    worker.port = port
+                }
+            }
+            worker.line.removeSubrange(...newline)
+        }
+        if worker.line.count > 4096 { worker.line = "" }
+    }
+
+    /// Stops the loaded worker and waits until no stopped worker's process is left.
+    private func unload() async throws {
+        idle?.cancel()
+        idle = nil
+        if let child = resident {
+            resident = nil
+            retire(child)
+        }
+        try await drainRetiring()
+    }
+
+    private static func childProcessAlive(_ child: Worker) -> Bool {
+        guard let pid = child.childPID, let group = child.processGroup else { return false }
+        return getpgid(pid) == group && Darwin.kill(pid, 0) == 0
+    }
+
+    private func reapRetiring(force: Bool = false) {
+        let now = ContinuousClock.now
+        retiring.removeAll { child in
+            guard child.hasLiveProcesses() else { return true }
+            if !child.sentKill, let retiredAt = child.retiredAt, force || now >= retiredAt + .seconds(3) {
+                child.signal(SIGKILL)
+                child.sentKill = true
+            }
+            return false
+        }
+    }
+
+    /// Waits for the entire group, including children that never announced a PID.
+    private func drainRetiring() async throws {
+        reapRetiring()
+        // Derive the bound from retirement, including any worker added while a drain is suspended.
+        while let retiredAt = retiring.last?.retiredAt, ContinuousClock.now < retiredAt + .seconds(6) {
+            await Self.pause(milliseconds: 50)
+            reapRetiring()
+        }
+        // A process that outlived SIGKILL still holds its memory: load nothing beside it.
+        guard retiring.isEmpty else { throw Failure.unload }
+    }
+
+    private func retire(_ child: Worker) {
+        if let peak = Self.lifetimePeak(child) { lastPeakBytes = peak }
+        child.output.fileHandleForReading.readabilityHandler = nil
+        try? child.parent.fileHandleForWriting.close()
+        if child.hasLiveProcesses() { child.signal(SIGTERM) }
+        child.retiredAt = ContinuousClock.now
+        retiring.append(child)
+        note("unload \(child.model.name)")
+        // Idle eviction has no waiting caller to drive teardown.
+        if retirementDrain == nil {
+            retirementDrain = Task { [weak self] in
+                guard let self else { return }
+                defer { self.retirementDrain = nil }
+                try? await self.drainRetiring()
+            }
+        }
+    }
+
+    /// Not cut short by cancellation, so a cancelled read still waits for the process it stopped.
+    private static func pause(milliseconds: Int) async {
+        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+            DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(milliseconds)) { cont.resume() }
+        }
+    }
+
+    /// The most memory the worker's process (and any supervised child such as `llama-server`) has held,
+    /// in bytes (lifetime peak physical footprint, GPU memory included).
+    private static func lifetimePeak(_ child: Worker) -> UInt64? {
+        guard child.process.isRunning else { return nil }
+        let workerPeak = lifetimePeak(pid: child.process.processIdentifier)
+        let childPeak = childProcessAlive(child) ? child.childPID.flatMap(lifetimePeak(pid:)) : nil
+        switch (workerPeak, childPeak) {
+        case let (.some(a), .some(b)): return a + b
+        case let (.some(a), .none): return a
+        case let (.none, .some(b)): return b
+        case (.none, .none): return nil
+        }
+    }
+
+    private static func lifetimePeak(pid: pid_t) -> UInt64? {
+        var info = rusage_info_v4()
+        let status = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                proc_pid_rusage(pid, RUSAGE_INFO_V4, $0)
+            }
+        }
+        return status == 0 ? info.ri_lifetime_max_phys_footprint : nil
+    }
+
+    /// The lifetime peak of the last worker stopped, in bytes.
+    private(set) var lastPeakBytes: UInt64 = 0
+
+#if DEBUG
+    /// What the supervisor did, in order, for the contract.
+    private(set) var events: [String] = []
+    private func note(_ event: String) {
+        events.append(event)
+        ProcessorLog.localModels.notice("\(event, privacy: .public)")
+    }
+
+    /// A supervisor of its own for a contract: a scratch root, and a stand-in interpreter and worker if given.
+    static func forTest(root: URL, interpreter: URL? = nil, script: URL? = nil,
+                        storage: LocalModelStorage? = nil, memoryGB: Double? = nil) -> LocalModelSupervisor {
+        let profile = memoryGB.map(MacLocalModelProfile.forMemoryGB) ?? LocalModelSupervisor.currentProfile
+        return LocalModelSupervisor(root: root, interpreter: interpreter, script: script,
+                                    storage: storage ?? LocalModelStorage(defaults: nil, runtime: root),
+                                    profile: profile)
+    }
+
+    var residentModel: Model? { resident?.model }
+    var waitingTurnCount: Int { waiters.count }
+    func simulateMemoryPressure(critical: Bool) { memoryPressure(critical: critical) }
+#else
+    private func note(_ event: String) {
+        ProcessorLog.localModels.notice("\(event, privacy: .public)")
+    }
+#endif
+}

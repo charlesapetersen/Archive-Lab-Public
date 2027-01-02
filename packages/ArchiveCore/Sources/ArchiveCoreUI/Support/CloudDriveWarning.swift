@@ -1,0 +1,79 @@
+import AppKit
+import ArchiveCore
+import FileProvider
+
+/// Shared across all three macOS apps (`ArchiveCoreUI`, W49.core-ui-dedup). Probes only the selected URLs and their ancestors.
+@MainActor
+public enum CloudDriveWarning {
+    public static let catalogueAdvice =
+        "Archives in iCloud Drive, OneDrive, Dropbox, or Syncthing store edits beside each PDF and can review conflicting copies."
+
+    public static let notesLibraryAdvice =
+        "Keep your notes library on this Mac."
+
+    public enum Use {
+        case archive, notesLibrary
+    }
+
+    /// Ask before the caller opens, scans, or adopts the selection.
+    public static func confirmUse(of urls: [URL], as use: Use = .archive) async -> Bool {
+        let selected = await firstCloudSelection(in: urls)
+        guard !Task.isCancelled else { return false }
+        guard let url = selected else { return true }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "This selection is in a cloud drive"
+        let advice: String
+        switch use {
+        case .archive:
+            advice = catalogueAdvice + " Download any files you need before opening or processing them."
+        case .notesLibrary:
+            advice = "Keep the notes library in a local folder on this Mac. Cloud drives can create conflicting note copies or interrupt access."
+        }
+        alert.informativeText = "“\(url.lastPathComponent)” is stored in a cloud drive.\n\n" + advice
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Use Anyway")
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    /// Checks `urls` off the main-queue termination path, then runs `action` directly on the main run loop's
+    /// default mode if confirmed (used by Archive Notes library switching, where `NSApp.terminate` cannot run inside
+    /// a `Task` main-queue job).
+    public static func confirmUse(_ urls: [URL], as use: Use = .archive, onMainRunLoop action: @escaping @MainActor () -> Void) {
+        Task { @MainActor in
+            guard await confirmUse(of: urls, as: use) else { return }
+            let loop = CFRunLoopGetMain()
+            CFRunLoopPerformBlock(loop, CFRunLoopMode.defaultMode.rawValue) { MainActor.assumeIsolated(action) }
+            CFRunLoopWakeUp(loop)
+        }
+    }
+
+    public static func firstCloudSelection(in urls: [URL]) async -> URL? {
+        var checked = Set<URL>()
+        for url in urls where url.isFileURL {
+            // Check the picked URL itself (which may carry access from the picker) and any resolved
+            // target. An item may lack its own File Provider identifier before it has synced.
+            let resolved = CorpusWalker.withDatalessMaterializationDisabled { url.resolvingSymlinksInPath() }
+            for start in [url, resolved] {
+                var candidate = start
+                while !Task.isCancelled, candidate.path != "/", checked.insert(candidate).inserted {
+                    if await isCloudManaged(candidate) { return url }
+                    candidate = candidate.deletingLastPathComponent()
+                }
+            }
+        }
+        return nil
+    }
+
+    private static func isCloudManaged(_ url: URL) async -> Bool {
+        let ubiquitous = CorpusWalker.withDatalessMaterializationDisabled {
+            (try? url.resourceValues(forKeys: [.isUbiquitousItemKey]))?.isUbiquitousItem == true
+        }
+        if ubiquitous { return true }
+#if DEBUG
+        if ProcessInfo.processInfo.environment["ARCHIVE_CLOUD_WARNING_TEST_PATH"] == url.path { return true }
+#endif
+        // macOS provides these identifiers for managed items, including fully downloaded ones.
+        return (try? await NSFileProviderManager.identifierForUserVisibleFile(at: url)) != nil
+    }
+}

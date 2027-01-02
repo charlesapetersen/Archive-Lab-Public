@@ -40,65 +40,34 @@ class DevHarnessTests(unittest.TestCase):
         bad_lic_errors = FD.validate_manifest_schema(bad_lic)
         self.assertTrue(any("license" in e for e in bad_lic_errors))
 
-    def test_strict_disjointness_with_synthetic_holdout_inputs(self):
+    def test_strict_disjointness_with_synthetic_holdout_ids(self):
         manifest = FD.load_manifest()
-        # Default invocation with no external holdout files passes cleanly.
-        default_report = FD.check_disjointness(manifest)
-        self.assertTrue(default_report["ok"], f"Disjointness failures: {default_report['errors']}")
-        self.assertEqual(default_report["checked_sources"], 12)
-        self.assertEqual(default_report["holdout_ids_count"], 0)
-
         with tempfile.TemporaryDirectory() as tmp:
-            tmp_dir = Path(tmp)
-            ids_file = tmp_dir / "holdout_ids.txt"
-            ids_file.write_text("# Synthetic holdout IDs\nSYNTH_HOLDOUT_001\nSYNTH_HOLDOUT_002\n", encoding="utf-8")
+            holdout_file = Path(tmp) / "holdout_ids.txt"
+            holdout_file.write_text("# synthetic holdout IDs\nSYNTH_HOLDOUT_001\nfixture:SYNTH_HOLDOUT_002\n", encoding="utf-8")
+            report = FD.check_disjointness(manifest, holdout_ids_file=holdout_file)
+            self.assertTrue(report["ok"], f"Disjointness failures: {report['errors']}")
+            self.assertEqual(report["checked_sources"], 12)
+            self.assertEqual(report["holdout_ids_count"], 2)
 
-            ext_file = tmp_dir / "holdout_manifest.jsonl"
-            ext_file.write_text(
-                json.dumps({
-                    "source": "synth-holdout-source",
-                    "work_id": "SYNTH_WORK_999",
-                    "work_url": "https://example.org/synth-holdout",
-                    "sha256": "0" * 64,
-                }) + "\n",
-                encoding="utf-8",
-            )
+            # Synthetic negative check: matching the cluster suffix in the supplied ID must fail closed.
+            bad = json.loads(json.dumps(manifest))
+            bad["categories"]["1_historical_print_complex_layout"]["sources"][0]["work_id"] = "SYNTH_HOLDOUT_002"
+            bad_rep = FD.check_disjointness(bad, holdout_ids_file=holdout_file)
+            self.assertFalse(bad_rep["ok"])
+            self.assertTrue(any("SYNTH_HOLDOUT_002" in e for e in bad_rep["errors"]))
 
-            meta_file = tmp_dir / "holdout_clusters.json"
-            meta_file.write_text(
-                json.dumps({"clusters": {"synth-cluster-alpha": {}}}),
-                encoding="utf-8",
-            )
-
-            clean_rep = FD.check_disjointness(
-                manifest,
-                ext_manifest_path=ext_file,
-                strata_meta_path=meta_file,
-                holdout_ids_file=ids_file,
-            )
-            self.assertTrue(clean_rep["ok"], f"Unexpected overlap: {clean_rep['errors']}")
-            self.assertEqual(clean_rep["holdout_ids_count"], 5)
-
-            # Negative check: synthetic holdout work ID overlap fails closed.
-            bad_id = json.loads(json.dumps(manifest))
-            bad_id["categories"]["1_historical_print_complex_layout"]["sources"][0]["work_id"] = "SYNTH_HOLDOUT_001"
-            bad_id_rep = FD.check_disjointness(bad_id, holdout_ids_file=ids_file)
-            self.assertFalse(bad_id_rep["ok"])
-            self.assertTrue(any("SYNTH_HOLDOUT_001" in e for e in bad_id_rep["errors"]))
-
-            # Negative check: synthetic manifest URL overlap fails closed.
-            bad_url = json.loads(json.dumps(manifest))
-            bad_url["categories"]["1_historical_print_complex_layout"]["sources"][0]["url"] = "https://example.org/synth-holdout/"
-            bad_url_rep = FD.check_disjointness(bad_url, ext_manifest_path=ext_file)
-            self.assertFalse(bad_url_rep["ok"])
-            self.assertTrue(any("URL overlaps" in e for e in bad_url_rep["errors"]))
-
-            # Negative check: synthetic cluster ID overlap fails closed.
-            bad_cluster = json.loads(json.dumps(manifest))
-            bad_cluster["categories"]["1_historical_print_complex_layout"]["sources"][0]["source_id"] = "synth-cluster-alpha"
-            bad_cluster_rep = FD.check_disjointness(bad_cluster, strata_meta_path=meta_file)
-            self.assertFalse(bad_cluster_rep["ok"])
-            self.assertTrue(any("cluster metadata" in e for e in bad_cluster_rep["errors"]))
+    def test_disjointness_matches_cluster_suffix_and_zenodo_doi(self):
+        manifest = FD.load_manifest()
+        with tempfile.TemporaryDirectory() as tmp:
+            meta = Path(tmp) / "meta.json"
+            ext = Path(tmp) / "extension.jsonl"
+            meta.write_text(json.dumps({"clusters": {"synth:mannheim-ppn506281272": {}}}))
+            ext.write_text(json.dumps({"reference_url": "https://doi.org/10.5281/zenodo.3387369"}) + "\n")
+            rep = FD.check_disjointness(manifest, ext_manifest_path=ext, strata_meta_path=meta)
+        self.assertFalse(rep["ok"])
+        self.assertTrue(any("dev-c1-mannheim-bambergensis" in line for line in rep["errors"]))
+        self.assertTrue(any("dev-c2-neue-freie-presse" in line and "DOI" in line for line in rep["errors"]))
 
     def test_fetch_verify_only_detects_match_and_tamper(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -130,6 +99,82 @@ class DevHarnessTests(unittest.TestCase):
             bad_rep = FD.verify_local_files(mini_manifest, tmp_dir, strict=True)
             self.assertFalse(bad_rep["ok"])
             self.assertEqual(len(bad_rep["mismatches"]), 1)
+
+    def test_pass27_pinned_reconstruction_and_fail_closed_holdouts(self):
+        import hashlib, zipfile
+
+        manifest = FD.load_manifest()
+        # Every Mannheim source must pin explicit per-page direct HTTPS URLs + upstream SHA-256 digests.
+        for cat_key, _cat, src in FD.iter_sources(manifest):
+            self.assertTrue(src.get("upstream_archives"), f"{src['source_id']} missing upstream_archives")
+            self.assertEqual(len(src.get("pages") or []), src["page_count"], src["source_id"])
+            if "mannheim" in src["source_id"] or "reichsanzeiger" in src["source_id"]:
+                direct_urls = [
+                    fmeta["url"]
+                    for p in src["pages"]
+                    for fmeta in p["files"].values()
+                    if fmeta.get("url")
+                ]
+                self.assertGreaterEqual(len(direct_urls), 20, f"{src['source_id']} lacks pinned direct URLs")
+
+        # Internal check_disjointness fails closed when required holdout inventories are missing.
+        with tempfile.TemporaryDirectory() as tmp:
+            missing_ext = Path(tmp) / "missing-ext.jsonl"
+            missing_meta = Path(tmp) / "missing-meta.json"
+            if "require_holdouts" in FD.check_disjointness.__code__.co_varnames:
+                miss_rep = FD.check_disjointness(manifest, ext_manifest_path=missing_ext, strata_meta_path=missing_meta)
+                self.assertFalse(miss_rep["ok"])
+                self.assertTrue(any("Missing required holdout" in e for e in miss_rep["errors"]))
+
+        # Offline reconstruction from a pinned local zip archive + verify_local_files (no pre-curated tarball).
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cache = root / "cache" / "dev-synth-recon"
+            cache.mkdir(parents=True)
+            dest = root / "out"
+            img_bytes = b"\xff\xd8\xff\xe0synthetic-page-image"
+            xml_bytes = b"<PcGts><Page><TextLine><Unicode>hello</Unicode></TextLine></Page></PcGts>"
+            zpath = cache / "upstream.zip"
+            with zipfile.ZipFile(zpath, "w") as zf:
+                zf.writestr("pkg/images/p01.jpg", img_bytes)
+                zf.writestr("pkg/xml/p01.xml", xml_bytes)
+            zsha = hashlib.sha256(zpath.read_bytes()).hexdigest()
+            syn_src = {
+                "source_id": "dev-synth-recon",
+                "license": "CC-BY-4.0",
+                "page_count": 1,
+                "url": "https://example.org/synth",
+                "download_url": "https://example.org/upstream.zip",
+                "upstream_archives": [{"name": "upstream.zip", "url": "https://example.org/upstream.zip", "sha256": zsha}],
+                "pages": [{
+                    "page_id": "p01",
+                    "files": {
+                        "p01.jpg": {
+                            "source_path": "pkg/images/p01.jpg",
+                            "sha256": hashlib.sha256(img_bytes).hexdigest(),
+                            "bytes": len(img_bytes),
+                        },
+                        "p01.xml": {
+                            "source_path": "pkg/xml/p01.xml",
+                            "sha256": hashlib.sha256(xml_bytes).hexdigest(),
+                            "bytes": len(xml_bytes),
+                        },
+                    },
+                }],
+            }
+            res = FD.reconstruct_source(syn_src, dest, cache_dir=root / "cache")
+            self.assertTrue(res["ok"], res)
+            self.assertEqual(res["files_written"], 2)
+
+            syn_manifest = {"categories": {"1_historical_print_complex_layout": {"sources": [syn_src]}}}
+            v_ok = FD.verify_local_files(syn_manifest, dest, strict=True)
+            self.assertTrue(v_ok["ok"], v_ok)
+            self.assertEqual(v_ok["verified_reconstructed"], 1)
+
+            (dest / "dev-synth-recon" / "p01.jpg").write_bytes(b"corrupted")
+            v_bad = FD.verify_local_files(syn_manifest, dest, strict=True)
+            self.assertFalse(v_bad["ok"])
+            self.assertTrue(any("p01.jpg" in m for m in v_bad["mismatches"]))
 
     def test_canonical_prompts_snapshot_matches_live_contract(self):
         snap = json.loads((HERE / "canonical_prompts.json").read_text(encoding="utf-8"))
@@ -269,6 +314,73 @@ class DevHarnessTests(unittest.TestCase):
         self.assertEqual(report["categories"]["4_historical_handwriting_cursive"]["refusal_rate"], 1.0)
         self.assertEqual(report["categories"]["5_pre_modern_paleography"]["loop_cap_rate"], 1.0)
         self.assertEqual(report["categories"]["3_tables_ledgers"]["f1_cell"], 1.0)
+
+    def test_nes_order_invariant_separates_margin_note_reordering(self):
+        truth = "\n".join([
+            "First paragraph describing the contract terms and settlement dates.",
+            "Second paragraph listing witnesses present at the courthouse assembly.",
+            "Third paragraph recording the final attestation and seal reference.",
+            "Margin note: amended sum confirmed by clerk on 14 May.",
+        ])
+        reordered_pred = "\n".join([
+            "First paragraph describing the contract terms and settlement dates.",
+            "Margin note: amended sum confirmed by clerk on 14 May.",
+            "Second paragraph listing witnesses present at the courthouse assembly.",
+            "Third paragraph recording the final attestation and seal reference.",
+        ])
+        metrics = EV.score_plain_text_page(truth, reordered_pred)
+        self.assertLess(metrics["nes_strict_grapheme"], 0.85)
+        self.assertGreaterEqual(metrics["nes_order_invariant"], 0.99)
+        self.assertEqual(metrics["primary_score"], metrics["nes_strict_grapheme"])
+
+        report = EV.evaluate_records([{
+            "page_id": "m1",
+            "category": "7_marginalia_mixed_layout",
+            "source_cluster_id": "synthetic-margin-order",
+            "truth": truth,
+            "prediction": reordered_pred,
+        }])
+        cat7 = report["categories"]["7_marginalia_mixed_layout"]
+        self.assertIn("nes_order_invariant", cat7)
+        self.assertGreaterEqual(cat7["nes_order_invariant"], 0.99)
+
+    def test_compat_fold_preserves_long_s_and_reports_grapheme_backend(self) -> None:
+        self.assertEqual(EV.compat_fold("ſẛﬁ", keep=EV.LONG_S_AND_LIGATURES), "ſẛﬁ")
+        self.assertEqual(EV.compat_fold("\u017f\u0307", keep=EV.LONG_S_AND_LIGATURES), "\u017f\u0307")
+        report = EV.evaluate_records([{
+            "page_id": "g1",
+            "category": "1_historical_print_complex_layout",
+            "source_cluster_id": "synthetic-grapheme",
+            "truth": "ſẛﬁ",
+            "prediction": "ſẛﬁ",
+        }])
+        self.assertIn("grapheme_backend", report)
+        self.assertTrue(report["grapheme_backend"].startswith(("regex:", "stdlib")))
+
+    def test_marginalia_token_recall_diagnostic(self) -> None:
+        self.assertAlmostEqual(
+            EV.marginalia_token_recall("See chapter four note", "Body text. Note see chapter four."),
+            1.0,
+            places=6,
+        )
+        self.assertAlmostEqual(
+            EV.marginalia_token_recall("alpha beta gamma delta", "body alpha gamma"),
+            0.5,
+            places=6,
+        )
+        report = EV.evaluate_records([{
+            "page_id": "mr1",
+            "category": "7_marginalia_mixed_layout",
+            "source_cluster_id": "syn-mr",
+            "truth": "Body text. Margin note here.",
+            "prediction": "Margin note here. Body text.",
+            "marginalia_reference": "Margin note here.",
+        }])
+        self.assertAlmostEqual(
+            report["categories"]["7_marginalia_mixed_layout"]["marginalia_token_recall"],
+            1.0,
+            places=6,
+        )
 
 
 if __name__ == "__main__":

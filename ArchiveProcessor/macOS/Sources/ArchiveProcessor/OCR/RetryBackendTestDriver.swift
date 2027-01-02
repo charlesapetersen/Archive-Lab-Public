@@ -1,0 +1,536 @@
+#if DEBUG // W40.a5: a test driver/contract, compiled out of Release
+import AppKit
+import ArchiveCore
+import Combine
+import Foundation
+import PDFKit
+
+/// Key-free, no-network regression for W25.retry-backend. It drives the REAL Process Files retry seam
+/// against three deliberately conflicting configurations: direct API, gateway and Local Agent. Each retry
+/// receives a locked `activeRunConfig`, while the processor's old mutable backend fields are set to a
+/// different route (or nil). The injected HTTP transport and committed fake CLI make a regression visible
+/// without contacting a provider, touching a corpus, or reading/writing durable run state.
+///
+/// Run via `scripts/test-retry-backend.sh`.
+@MainActor
+enum RetryBackendTestDriver {
+    private static var didRun = false
+    /// Also one of the flags `NetworkSession.activeTestTransport` honours: without it the stub below is
+    /// installed but never used, and the direct retry goes to the wire (W25.retry-backend-fu1).
+    nonisolated static let envKey = "RETRY_BACKEND_TEST"
+
+    static func runIfRequested() {
+        guard !didRun, ProcessInfo.processInfo.environment[envKey] == "1" else { return }
+        didRun = true
+        Task { await run() }
+    }
+
+    private actor RequestRecorder {
+        private var requests: [URLRequest] = []
+        func record(_ request: URLRequest) { requests.append(request) }
+        func last() -> URLRequest? { requests.last }
+        func all() -> [URLRequest] { requests }
+        func clear() { requests = [] }
+    }
+
+    static func run() async {
+        guard let state = ProcessInfo.processInfo.environment["RETRY_BACKEND_TEST_STATE"],
+              OCRProcessor.pendingCatalogueURL.deletingLastPathComponent().path == state else {
+            finish(["FAIL: retry requires an isolated test state directory"])
+            return
+        }
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(
+            "APRetryBackend-\(UUID().uuidString)", isDirectory: true)
+        let output = root.appendingPathComponent("out", isDirectory: true)
+        try? fm.createDirectory(at: output, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+
+        var results: [String] = []
+        func check(_ name: String, _ condition: Bool) {
+            results.append("\(condition ? "PASS" : "FAIL"): \(name)")
+            NSLog("RETRY %@: %@", condition ? "PASS" : "FAIL", name)   // progress for test-report-wait.sh
+        }
+
+        guard let image = makeJPEG(at: root.appendingPathComponent("retry.jpg")) else {
+            finish(results + ["FAIL: fixture JPEG could not be created"])
+            return
+        }
+
+        let retrySuite = ThrowawayDefaults.name("indra-tiny-retry")
+        if let defaults = UserDefaults(suiteName: retrySuite) {
+            defer { ThrowawayDefaults.discard(retrySuite) }
+            let vision = LLMModel.appleVisionModels[0]
+            let original = config(provider: .appleVision, model: vision, apiKey: "", output: output,
+                                  gateway: nil, localAgent: nil)
+            let choices = OCRRetryBackend.available(original: original, staysOnMac: true, hasMonthlyLimit: false,
+                                                    defaults: defaults, managedRoot: root)
+            let indra = choices.first { $0.id == IndraTinyClient.modelID }
+            check("S-404 Indra Tiny stays available for explicit retry", indra != nil)
+            check("S-404 Indra Tiny has no automatic rank", indra.map { OCRRetryBackend.localRank($0) == nil } == true)
+            let emptyRead = OCRResult(text: nil, classification: nil, errorMessage: "empty",
+                                      errorCode: OCRFailureCode.unparsable)
+            check("S-404 a Vision miss with no downloads keeps the original retry reader",
+                  OCRRetryBackend.defaultChoice(among: choices, failures: [emptyRead]) == nil)
+
+            let managed = ManagedOCRModel.qwen35_9B
+            let gateway = GatewayConfig(baseURL: ManagedOCRModel.baseURL, modelID: managed.rawValue,
+                                        displayName: managed.pick.displayName, localModel: true, managedModel: managed.rawValue)
+            let managedRun = config(provider: .anthropic, model: gateway.asLLMModel(), apiKey: "local",
+                                    output: output, gateway: gateway, localAgent: nil)
+            let fallback = OCRRetryBackend.localFallbackOrder(for: managedRun, defaults: defaults, managedRoot: root)
+            check("S-404 a managed run with no other downloads falls back only to Vision", fallback.map(\.id) == [vision.id])
+        } else {
+            check("S-404 a scratch defaults domain", false)
+        }
+
+        let recorder = RequestRecorder()
+        let dormantTransport = !NetworkSession.testTransportIsActive && NetworkSession.testTransport == nil
+        NetworkSession.testTransport = { request in
+            await recorder.record(request)
+            let host = request.url?.host ?? ""
+            if host == "pick.local.invalid", let url = request.url {
+                return (Data(), HTTPURLResponse(url: url, statusCode: 400, httpVersion: nil, headerFields: nil)!)
+            }
+            let content: String
+            if host == "retry-gateway.invalid" {
+                content = "[document_start]\\nGATEWAY-RETRY-TOKEN"
+            } else {
+                content = "[document_start]\\nDIRECT-RETRY-TOKEN"
+            }
+            let body: String
+            if host == "retry-gateway.invalid" {
+                body = #"{"choices":[{"message":{"content":"\#(content)"}}]}"#
+            } else {
+                body = #"{"candidates":[{"content":{"parts":[{"text":"\#(content)"}]}}]}"#
+            }
+            let url = request.url ?? URL(string: "https://retry.invalid")!
+            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
+            return (Data(body.utf8), response)
+        }
+        defer { NetworkSession.testTransport = nil }
+        // Stop before any retry if the seam ignored the stub: the direct retry would otherwise go to the wire
+        // and wait out its network timeouts, which is how this contract hung silently (W25.retry-backend-fu1).
+        guard NetworkSession.testTransportIsActive else {
+            finish(results + ["FAIL: the injected transport is not active under \(envKey)=1"])
+            return
+        }
+
+        let model = LLMProvider.gemini.models[0]
+        let staleGateway = GatewayConfig(baseURL: "https://retry-gateway.invalid/v1", modelID: "stale-model",
+                                         displayName: "Stale gateway", inputCostPer1M: 1, outputCostPer1M: 1)
+
+        let badgeReview = OCRProcessor()
+        badgeReview.jobs = [OCRJob(sourceURL: image, status: .failed)]
+        badgeReview.isProcessing = true
+        check("S-492 a row being read cannot offer Reclassify",
+              !FileRowView.filesActions(for: badgeReview.jobs[0], isReadingFiles: true).contains(.reclassify))
+        badgeReview.editReviewClassification(at: 0, to: .boxLabel)
+        check("S-492 a stale classification action cannot edit a row during OCR",
+              badgeReview.jobs[0].classification == nil)
+        badgeReview.continueWithoutRetry()
+        badgeReview.awaitingManualTagging = true
+        badgeReview.isProcessing = false
+        check("S-493 Continue without retry keeps failed badges visible in tagging review",
+              badgeReview.hasCompletedReadingFailuresCheck)
+
+        let cancelledRetry = OCRProcessor()
+        let failedJob = OCRJob(sourceURL: image, status: .failed)
+        cancelledRetry.jobs = [failedJob]
+        cancelledRetry.activeRunConfig = config(provider: .gemini, model: model, apiKey: "snapshot-direct-key",
+                                                output: output, gateway: nil, localAgent: nil)
+        cancelledRetry.requestFileRetry(id: failedJob.id, outputDirectory: output)
+        let retryTask = cancelledRetry.fileRetryTask
+        cancelledRetry.requestFileRetry(id: failedJob.id, outputDirectory: output)
+        check("S-492 a row retry claims the file list and holds the queue before its first suspension",
+              retryTask != nil && cancelledRetry.isRetryingFile && !cancelledRetry.canReplaceFiles
+                  && !cancelledRetry.canScheduleProcessing && cancelledRetry.runQueueConditions.runHeld)
+        cancelledRetry.cancel()
+        cancelledRetry.jobs = [OCRJob(sourceURL: image)]
+        let replacement = cancelledRetry.jobs[0].id
+        await retryTask?.value
+        let cancelledRequest = await recorder.last()
+        check("S-492 cancelling before retry dispatch sends no request and leaves the replacement row alone",
+              cancelledRequest == nil && cancelledRetry.canReplaceFiles && cancelledRetry.jobs[0].id == replacement
+                  && cancelledRetry.jobs[0].status == .pending)
+
+        let finalReview = OCRProcessor()
+        finalReview.jobs = [failedJob]
+        finalReview.awaitingFinalReview = true
+        finalReview.requestFileRetry(id: failedJob.id, outputDirectory: output)
+        let reviewRetry = finalReview.fileRetryTask
+        finalReview.confirmFinalReview()
+        finalReview.redoTagging()
+        check("S-492 Complete and Redo keep the inline review in place during a row retry",
+              reviewRetry != nil && finalReview.awaitingFinalReview)
+        await reviewRetry?.value
+        finalReview.confirmFinalReview()
+        check("S-492 Complete is available when the row retry settles", !finalReview.awaitingFinalReview)
+
+        // Direct retry: the mutable `currentGateway` is deliberately contradictory. The retry must use the
+        // direct config snapshot, not whichever backend a later Settings edit left on the processor.
+        let direct = OCRProcessor()
+        direct.jobs = [OCRJob(sourceURL: image)]
+        direct.currentGateway = staleGateway
+        direct.activeRunConfig = config(provider: .gemini, model: model, apiKey: "snapshot-direct-key",
+                                        output: output, gateway: nil, localAgent: nil)
+        let prompt = "Expected document language(s): French.\nKeep marginal marks."
+        direct.activeRunConfig?.customOCRPrompt = prompt
+        direct.activeRunConfig?.imageScale = 0.01
+        direct.activeRunConfig?.standardImageMB = 0.03
+        _ = await direct.retryOne(index: 0, outputDirectory: output)
+        let directRequest = await recorder.last()
+        let directPDFText = generatedPDFText(from: direct, for: image)
+        check("direct retry ignores a stale gateway and keeps the original provider route",
+              direct.jobs.first?.result?.text?.contains("DIRECT-RETRY-TOKEN") == true
+                  && directRequest?.url?.host == "generativelanguage.googleapis.com")
+        check("direct retry PDF provenance ignores the stale gateway",
+              directPDFText.contains("Gemini") && !directPDFText.contains("Stale gateway"))
+
+        let originalSettings = requestSettings(directRequest)
+        check("S-366 Original reader keeps the French hint and custom prompt",
+              originalSettings.prompt?.contains(prompt) == true)
+        check("S-366 Original reader uses the saved image fraction",
+              originalSettings.imageWidth.map { $0 < 16 } == true)
+
+        // Exercise the automatic busy-reader retry with the same frozen settings.
+        await recorder.clear()
+        let busy = OCRProcessor()
+        busy.jobs = ["429", "503", "529"].map { code in
+            var job = OCRJob(sourceURL: image)
+            job.status = .failed
+            job.result = OCRResult(text: nil, classification: nil, errorMessage: "Busy", errorCode: code)
+            return job
+        }
+        await busy.retryHighUseFailures(fileURLs: [image, image, image], provider: .gemini, model: model,
+                                        thinkingLevel: .low, apiKey: "snapshot-direct-key",
+                                        outputDirectory: output, runConfig: direct.activeRunConfig)
+        let busySettings = await recorder.all().map(requestSettings)
+        check("S-366 automatic 429/503/529 retries keep the French hint and custom prompt",
+              busySettings.count == 3 && busySettings.allSatisfy { $0.prompt?.contains(prompt) == true })
+        check("S-366 automatic 429/503/529 retries use the saved image fraction",
+              busySettings.count == 3 && busySettings.allSatisfy { $0.imageWidth.map { $0 < 16 } == true })
+
+        let busyOut = root.appendingPathComponent("stopped-busy", isDirectory: true)
+        try? fm.createDirectory(at: busyOut, withIntermediateDirectories: true)
+        let interrupted = OCRProcessor()
+        var busyJob = OCRJob(sourceURL: image)
+        busyJob.status = .failed
+        let busyResult = OCRResult(text: nil, classification: nil, errorMessage: "Busy", errorCode: "503")
+        busyJob.result = busyResult
+        interrupted.jobs = [busyJob]
+        interrupted.recordFileFailure(for: image, result: busyResult)
+        interrupted.isProcessing = true
+        let normalTransport = NetworkSession.testTransport
+        await recorder.clear()
+        NetworkSession.testTransport = { request in
+            await recorder.record(request)
+            await interrupted.requestStop()
+            throw CancellationError()
+        }
+        let busyRetry = Task {
+            await interrupted.retryHighUseFailures(fileURLs: [image], provider: .gemini, model: model,
+                                                    thinkingLevel: .low, apiKey: "snapshot-direct-key",
+                                                    outputDirectory: busyOut, runConfig: direct.activeRunConfig)
+        }
+        interrupted.processingTask = busyRetry
+        await busyRetry.value
+        NetworkSession.testTransport = normalTransport
+        let sentInterruptedRetry = await recorder.last() != nil
+        check("S-513 cancelling an in-flight busy retry preserves its 503 and leaves no PDF",
+              sentInterruptedRetry && interrupted.jobs.first?.result?.errorCode == "503"
+                  && interrupted.jobs.first?.status == .failed
+                  && interrupted.failedFiles[image.standardizedFileURL.path] == .init(reason: "Busy", code: "503")
+                  && (try? fm.contentsOfDirectory(atPath: busyOut.path).isEmpty) == true)
+
+        // Gateway-only retry: no native-provider key or current gateway is present. The locked gateway must
+        // still receive the request; a direct fallback would return the distinct DIRECT token.
+        await recorder.clear()
+        let gateway = OCRProcessor()
+        gateway.jobs = [OCRJob(sourceURL: image)]
+        gateway.currentGateway = nil
+        gateway.currentLocalAgent = nil
+        gateway.activeRunConfig = config(provider: .gemini, model: model, apiKey: "",
+                                         output: output, gateway: GatewayConfig(
+                                            baseURL: "https://retry-gateway.invalid/v1", modelID: "locked-gateway-model",
+                                            displayName: "Locked gateway", inputCostPer1M: 1, outputCostPer1M: 1),
+                                         localAgent: nil)
+        _ = await gateway.retryOne(index: 0, outputDirectory: output)
+        let gatewayRequest = await recorder.last()
+        let gatewayPDFText = generatedPDFText(from: gateway, for: image)
+        let gatewayBody = gatewayRequest.flatMap { $0.httpBody }.flatMap {
+            try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
+        }
+        check("gateway-only retry stays on the locked gateway without a native-provider key",
+              gateway.jobs.first?.result?.text?.contains("GATEWAY-RETRY-TOKEN") == true
+                  && gatewayRequest?.url?.host == "retry-gateway.invalid"
+                  && gatewayBody?["model"] as? String == "locked-gateway-model")
+        check("gateway retry PDF provenance names the locked gateway",
+              gatewayPDFText.contains("Locked gateway"))
+
+        // The sheet's alternate reader must replace the route for this retry without altering the run snapshot.
+        let detection = ContainerLabelGemma.Detection(classification: .boxLabel, rotation: 90, fields: [:],
+                                                       labelText: "STALE_90", visionText: "STALE_VISION")
+        let review = EarlyPageReview()
+        review.livePostOCRProgress = PostOCRResumeProgress(
+            detectedContainerLabels: [image.standardizedFileURL.path: detection])
+        gateway.earlyPageReview = review
+        await recorder.clear()
+        let chosen = OCRRetryBackend(id: "scratch-direct", name: "Direct Gemini", group: .api,
+                                     provider: .gemini, model: model, apiKey: "explicit-direct-key")
+        if let original = gateway.activeRunConfig {
+            _ = await gateway.retryOne(index: 0, outputDirectory: output, runConfig: chosen.applying(to: original),
+                                       usesExplicitBackend: true)
+        }
+        let changedRequest = await recorder.last()
+        check("S-515 choosing a direct reader re-reads a saved label using the requested backend",
+              changedRequest?.url?.host == "generativelanguage.googleapis.com"
+                  && gateway.jobs.first?.result?.text?.contains("DIRECT-RETRY-TOKEN") == true
+                  && !generatedPDFText(from: gateway, for: image).contains("Locked gateway")
+                  && gateway.activeRunConfig?.gateway?.displayName == "Locked gateway")
+        gateway.earlyPageReview = nil
+
+        await recorder.clear()
+        let zeroTurn = await OCRProcessor.performOCRCall(
+            imageURL: image, provider: .gemini, model: model, thinkingLevel: nil, apiKey: "",
+            previousText: nil, previousImageURL: nil, gatewayConfig: staleGateway, rotationMode: .off,
+            preparedRotation: .chosen(0, for: image), standardImageMB: 1, cascade: .off,
+            knownContainerLabel: .detected(detection))
+        let zeroHost = await recorder.last()?.url?.host
+        check("S-515 a chosen 0° re-reads a label saved at 90°",
+              zeroHost == "retry-gateway.invalid" && zeroTurn.rotationDegrees == 0
+                  && zeroTurn.text?.contains("GATEWAY-RETRY-TOKEN") == true)
+
+        await recorder.clear()
+        let lightOn = GatewayConfig(baseURL: "https://pick.local.invalid/v1",
+                                     modelID: ManagedOCRModel.lightOnOCR3_4B.rawValue,
+                                     displayName: "LightOnOCR", localModel: true)
+        let labelFallback = await OCRProcessor.performOCRCall(
+            imageURL: image, provider: .appleVision, model: lightOn.asLLMModel(), thinkingLevel: nil, apiKey: "",
+            previousText: nil, previousImageURL: nil, gatewayConfig: lightOn, rotationMode: .off,
+            preparedRotation: .chosen(0, for: image), standardImageMB: 1, cascade: .off,
+            knownContainerLabel: .detected(detection))
+        let labelSentRequest = await recorder.last() != nil
+        check("S-515 LightOnOCR keeps the label fallback and discards text saved at the other turn",
+              !labelSentRequest && labelFallback.pageReader?.reason == .containerLabel
+                  && labelFallback.rotationDegrees == 0 && labelFallback.text?.contains("STALE") == false)
+
+        let picked = ManagedOCRModel.qwen3VL8B
+        let plan = PageReaderPlan(pages: [PageReaderPlan.key(image): .init(
+            kind: .init(kind: .handwritten, confidence: 0.9),
+            choice: .init(provider: .appleVision, modelID: picked.rawValue, reason: .kind))])
+        let fakeLocal = GatewayConfig(baseURL: "https://pick.local.invalid/v1", modelID: picked.rawValue,
+                                      displayName: picked.pick.displayName, localModel: true)
+        PageKindRouting.managedGatewayOverride = { $0 == picked ? fakeLocal : nil }
+        ReadQualityDisagreement.visionOverride = { _, _ in .nothing }
+        let measuredGateway = GatewayConfig(baseURL: "https://retry-gateway.invalid/v1",
+                                            modelID: LLMRotationDetector.gatewayModel, displayName: "Measured gateway",
+                                            inputCostPer1M: 1, outputCostPer1M: 1)
+        let fallback = await OCRProcessor.performOCRCall(
+            imageURL: image, provider: .gemini, model: model, thinkingLevel: nil, apiKey: "",
+            previousText: nil, previousImageURL: nil, gatewayConfig: measuredGateway, rotationMode: .off,
+            standardImageMB: 1, cascade: .off, readers: plan)
+        PageKindRouting.managedGatewayOverride = nil
+        ReadQualityDisagreement.visionOverride = nil
+        let fallbackHosts = await recorder.all().compactMap { $0.url?.host }
+        check("S-515 remote gateway fallback uses its own disagreement rule",
+              fallbackHosts == ["pick.local.invalid", "retry-gateway.invalid"]
+                  && fallback.text?.contains("GATEWAY-RETRY-TOKEN") == true
+                  && fallback.pageReader?.reason == .pickFailed && fallback.pageReader?.model == measuredGateway.modelID
+                  && fallback.readPoorly?.reader == ReadQualityDisagreement.gemini37Gateway.reader)
+
+        // Local Agent retry: the fake CLI emits FAKE-CLI-OCR-TOKEN. If the old direct fallback returns, the
+        // injected HTTP transport emits DIRECT-RETRY-TOKEN instead, making this a real route assertion.
+        await recorder.clear()
+        let fakeCLI = ProcessInfo.processInfo.environment["LOCALAGENT_FAKE_CLI"] ?? ""
+        let local = OCRProcessor()
+        local.jobs = [OCRJob(sourceURL: image)]
+        local.currentGateway = staleGateway
+        local.currentLocalAgent = LocalAgentConfig(tool: .codex, binaryPath: fakeCLI,
+                                                    modelOverride: "stale CLI model")
+        let lockedLocalAgent = LocalAgentConfig(tool: .claude, binaryPath: fakeCLI,
+                                                modelOverride: "locked CLI model")
+        local.activeRunConfig = config(provider: .gemini, model: model, apiKey: "",
+                                       output: output, gateway: nil, localAgent: lockedLocalAgent)
+        setenv("LOCALAGENT_FAKE_MODE", "ok", 1)
+        _ = await local.retryOne(index: 0, outputDirectory: output)
+        unsetenv("LOCALAGENT_FAKE_MODE")
+        let localRequest = await recorder.last()
+        let localPDFText = generatedPDFText(from: local, for: image)
+        check("Local Agent retry stays on the locked subscription CLI rather than falling back to direct API",
+              local.jobs.first?.result?.text?.contains("FAKE-CLI-OCR-TOKEN") == true && localRequest == nil)
+        check("Local Agent retry PDF provenance names the locked CLI configuration",
+              localPDFText.contains(lockedLocalAgent.provenanceDisplayName)
+                  && localPDFText.contains(lockedLocalAgent.provenanceModelName)
+                  && !localPDFText.contains("stale CLI model"))
+        check("the injected transport was dormant before the contract", dormantTransport)
+
+        // S-324: an explicit paid API reader chosen in the retry picker must be refused at the monthly-limit
+        // pre-check before any request is prepared or sent (not only later at the transport ledger).
+        await recorder.clear()
+        let ledgerDir = root.appendingPathComponent("ledger", isDirectory: true)
+        try? fm.createDirectory(at: ledgerDir, withIntermediateDirectories: true)
+        let store = SettingsLayerStore(directory: ledgerDir)
+        let priorSpend = PaidRequestRecord(id: UUID(), provider: .gemini, count: 1, estimate: 0.01, basis: .reported)
+        try? store.beginPaidRequest(priorSpend, runID: UUID(), outputDirectory: output, limit: 0.01)
+        let capped = OCRProcessor()
+        capped.jobs = [OCRJob(sourceURL: image)]
+        capped.activeRunConfig = config(provider: .appleVision, model: LLMProvider.appleVision.models[0],
+                                        apiKey: "", output: output, gateway: nil, localAgent: nil)
+        capped.monthlySpend = ProcessFilesMonthlySpend(limit: 0.01, pricedImages: 0)
+        var ledgerCallbackHit = false
+        let cappedPaid = PaidRequests(id: UUID(), runID: UUID(), outputDirectory: output,
+                                      limit: 0.01, store: store) { _ in
+            ledgerCallbackHit = true
+        }
+        capped.paidRequestScope = cappedPaid
+        let cappedOK: Bool = await PaidRequests.$context.withValue(cappedPaid) {
+            guard let original = capped.activeRunConfig else { return true }
+            return await capped.retryOne(index: 0, outputDirectory: output,
+                                         runConfig: chosen.applying(to: original),
+                                         usesExplicitBackend: true)
+        }
+        let cappedRequest = await recorder.last()
+        check("S-324: explicit API retry is refused at monthly pre-check (before transport ledger/wire)",
+              !cappedOK && cappedRequest == nil && !ledgerCallbackHit
+                  && capped.statusMessage.contains("monthly spending limit"))
+
+        // Standalone post-run retry (monthlySpend == nil, only PaidRequests.context.limit active) also pre-checks.
+        let standaloneCapped = OCRProcessor()
+        standaloneCapped.jobs = [OCRJob(sourceURL: image)]
+        standaloneCapped.activeRunConfig = config(provider: .appleVision, model: LLMProvider.appleVision.models[0],
+                                                  apiKey: "", output: output, gateway: nil, localAgent: nil)
+        ledgerCallbackHit = false
+        await recorder.clear()
+        let standalonePaid = PaidRequests(id: UUID(), runID: UUID(), outputDirectory: output,
+                                          limit: 0.01, store: store) { _ in
+            ledgerCallbackHit = true
+        }
+        standaloneCapped.paidRequestScope = standalonePaid
+        let standaloneCappedOK: Bool = await PaidRequests.$context.withValue(standalonePaid) {
+            guard let original = standaloneCapped.activeRunConfig else { return true }
+            return await standaloneCapped.retryOne(index: 0, outputDirectory: output,
+                                                   runConfig: chosen.applying(to: original),
+                                                   usesExplicitBackend: true)
+        }
+        let standaloneCappedReq = await recorder.last()
+        check("S-324: standalone explicit API retry (monthlySpend == nil) still pre-checks PaidRequests limit",
+              !standaloneCappedOK && standaloneCappedReq == nil && !ledgerCallbackHit
+                  && standaloneCapped.statusMessage.contains("monthly spending limit"))
+
+        // Control: a free local reader chosen in the retry picker is not blocked by the monthly limit.
+        let freeLocal = OCRRetryBackend(id: "scratch-local-gw", name: "Local Gateway", group: .local,
+                                        provider: .anthropic, model: model, apiKey: "local",
+                                        gateway: GatewayConfig(baseURL: "http://127.0.0.1:18080/v1",
+                                                               modelID: "local-ocr", displayName: "Local",
+                                                               localModel: true))
+        capped.monthlySpend = ProcessFilesMonthlySpend(limit: 0.01, pricedImages: 0)
+        capped.monthlyStopMessage = nil
+        check("S-324 control: free local explicit retry backend passes monthly pre-check",
+              capped.reserveExplicitRetryMonthlyImage(runConfig: freeLocal.applying(to: capped.activeRunConfig!)))
+
+        for (folder, userPrompt) in [("French only", nil as String?), ("French with custom", "Keep marginal marks.")] {
+            let destination = root.appendingPathComponent(folder, isDirectory: true)
+            do {
+                try fm.createDirectory(at: destination, withIntermediateDirectories: true)
+                var collection = CollectionSettingsDocument(name: folder, createdAt: Date())
+                collection.collection.set(.languages, .strings(["fr"]), source: .setByUser(Date()))
+                collection.collection.set(.staysOnMac, .bool(false), source: .setByUser(Date()))
+                collection.collection.set(.noTraining, .bool(false), source: .setByUser(Date()))
+                collection.collection.set(.excludedModelFamilies, .strings([]), source: .setByUser(Date()))
+                collection.collection.set(.moneyHabit, .string(MoneyHabit.perBatch.rawValue), source: .setByUser(Date()))
+                collection.collection.set(.batchCeilingUSD, .double(1), source: .setByUser(Date()))
+                try CollectionSettingsFile.write(collection, in: destination)
+            } catch {
+                check("S-365 could create scratch collection \(folder)", false)
+                continue
+            }
+            let fresh = OCRProcessor()
+            fresh.rotationMode = .off
+            fresh.rotationReviewMode = .off
+            fresh.taggingMode = .none
+            await recorder.clear()
+            await fresh.startProcessing(
+                files: [image], provider: .gemini, model: model, thinkingLevel: .low, apiKey: "snapshot-direct-key",
+                outputDirectory: destination, batchMode: false, enableTagging: false, datingEnabled: false,
+                reviewFreshDocumentSegmentation: false, segmentationContext: SegmentationContext(customPrompt: userPrompt),
+                postCorrectionRequested: true)
+            let corrected = await recorder.all().contains { $0.url?.host == "openrouter.ai" }
+            let expectsCorrection = userPrompt == nil
+            check("S-365 fresh run's correction policy for \(folder)",
+                  fresh.jobs.first?.status == .succeeded
+                    && fresh.activeRunConfig?.customOCRPrompt.contains("Expected document language(s): French.") == true
+                    && (fresh.activePostCorrection != nil) == expectsCorrection
+                    && corrected == expectsCorrection)
+        }
+        await recorder.clear()
+        let stale = OCRProcessor()
+        stale.jobs = [failedJob]
+        stale.activeRunConfig = direct.activeRunConfig
+        var clearedAfterPreparation = false
+        // isProcessing is published as catalogue preparation returns, before retryOne enters its reader closure.
+        let clearing = stale.$isProcessing.sink { running in
+            guard running else { return }
+            stale.jobs = []
+            clearedAfterPreparation = true
+        }
+        let obsolete = await stale.retryOne(index: 0, outputDirectory: output)
+        clearing.cancel()
+        let staleRequest = await recorder.last()
+        check("S-492 a cleared job slot after catalogue preparation never reaches OCR",
+              clearedAfterPreparation && !obsolete && staleRequest == nil && stale.jobs.isEmpty
+                  && stale.catalogueRunLease == nil)
+        stale.dismissPendingRun()
+
+        finish(results)
+    }
+
+    private static func config(provider: LLMProvider, model: LLMModel, apiKey: String, output: URL,
+                               gateway: GatewayConfig?, localAgent: LocalAgentConfig?) -> SessionProcessingConfig {
+        SessionProcessingConfig(
+            provider: provider, model: model, thinkingLevel: .low, apiKey: apiKey,
+            taggingMode: .none, rotationMode: .off, mergeDocuments: false, outputDirectory: output,
+            customOCRPrompt: "", imageScale: 1,
+            tagVocabulary: [], gateway: gateway, outputImageFile: false,
+            pdfImageMB: 1, exportedImageMB: 1, textColumns: 1, localAgent: localAgent)
+    }
+
+    private static func requestSettings(_ request: URLRequest?) -> (prompt: String?, imageWidth: Int?) {
+        let body = request?.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        let contents = body?["contents"] as? [[String: Any]]
+        let parts = contents?.first?["parts"] as? [[String: Any]]
+        let inlineData = parts?.first?["inlineData"] as? [String: String]
+        let image = inlineData?["data"].flatMap { Data(base64Encoded: $0) }
+            .flatMap { NSBitmapImageRep(data: $0) }
+        return (parts?.last?["text"] as? String, image?.pixelsWide)
+    }
+
+    private static func makeJPEG(at url: URL) -> URL? {
+        let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 16, pixelsHigh: 16,
+                                      bitsPerSample: 8, samplesPerPixel: 3, hasAlpha: false, isPlanar: false,
+                                      colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        guard let data = bitmap?.representation(using: .jpeg, properties: [:]) else { return nil }
+        try? data.write(to: url)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    private static func generatedPDFText(from processor: OCRProcessor, for source: URL) -> String {
+        guard let outputURL = processor.outputURLMap[source], let document = PDFDocument(url: outputURL) else {
+            return ""
+        }
+        // Provenance lives in the PDF's metadata, the reading on Page 2.
+        return [PDFHeaderParser.extract(outputURL)?.processingHeader, document.string].compactMap { $0 }.joined(separator: "\n")
+    }
+
+    private static func finish(_ results: [String]) {
+        let passed = !results.contains { $0.hasPrefix("FAIL") }
+        let report = (passed ? "ALL PASS\n" : "SOME FAILED\n") + results.joined(separator: "\n") + "\n"
+        let output = ProcessInfo.processInfo.environment["RETRY_BACKEND_TEST_OUT"].map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.temporaryDirectory.appendingPathComponent("archiveprocessor-retry-backend.txt")
+        try? Data(report.utf8).write(to: output, options: .atomic)
+        NSLog("%@", report)
+        exit(passed ? 0 : 1)
+    }
+}
+
+#endif

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Canonical Table & Ledger scorer for ArchiveOCR-Index v1.0 (Category 3).
 
-Implements Section 4.2 of the ArchiveOCR-Index v1.0 specification:
+Implements the standalone ArchiveOCR-Dev v1.0 table & ledger scorer:
 - Canonical Cell-JSON schema: `(row, col, rowspan, colspan, text, is_blank)`.
 - Deterministic canonical parser for restricted HTML `<table>` outputs.
 - Primary [0, 1] metric: Monotonically Aligned Nonempty-Cell F1
@@ -38,11 +38,11 @@ import re
 from typing import Any, Mapping, Sequence
 import unicodedata
 
-TABLE_SCORER_VERSION = "archiveocr-table-scorer-v1"
+TABLE_SCORER_VERSION = "archiveocr-table-scorer-v1.1"
 
-_BIDI_RE = re.compile(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+_BIDI_RE = re.compile(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 _WS_RE = re.compile(r"\s+")
-_NUMERIC_CELL_RE = re.compile(r"^[+-]?[\d£$€¥¢%,./:\-–—−\s]+$")
+_NUMERIC_CELL_RE = re.compile(r"^[+-]?[\d£$€¥¢%,./:\-–—−٫٬\s]+$")
 _HAS_DIGIT_RE = re.compile(r"\d")
 _CHAR_TRANS = str.maketrans({
     "\u2018": "'",
@@ -63,11 +63,11 @@ except ImportError:
 
 
 def normalize_cell_text(text: str) -> str:
-    """Normalize cell text deterministically (NFC, bidi strip, quote/dash fold, ws)."""
+    """Normalize cell text deterministically (bidi strip -> NFC -> quote/dash fold -> ws; idempotent)."""
     if not text:
         return ""
-    s = unicodedata.normalize("NFC", text)
-    s = _BIDI_RE.sub("", s).translate(_CHAR_TRANS)
+    s = _BIDI_RE.sub("", text)
+    s = unicodedata.normalize("NFC", s).translate(_CHAR_TRANS)
     return _WS_RE.sub(" ", s).strip()
 
 
@@ -178,6 +178,7 @@ class Cell:
             "colspan": self.colspan,
             "text": self.text,
             "is_blank": self.is_blank,
+            **({"is_header": True} if self.is_header else {}),
         }
 
 
@@ -206,6 +207,19 @@ class CanonicalTable:
             # Blank cells always normalize text to "".
             if is_blank and normalize_cell_text(text) != "":
                 raise ValueError(f"Cell marked is_blank=True has non-empty text: {text!r}")
+            raw_is_header = entry.get("is_header", False)
+            if isinstance(raw_is_header, bool):
+                is_header = raw_is_header
+            elif isinstance(raw_is_header, str):
+                low = raw_is_header.strip().lower()
+                if low in ("true", "1"):
+                    is_header = True
+                elif low in ("false", "0", ""):
+                    is_header = False
+                else:
+                    raise ValueError(f"Invalid is_header value: {raw_is_header!r}")
+            else:
+                is_header = bool(raw_is_header)
             cells.append(Cell(
                 row=int(entry["row"]),
                 col=int(entry["col"]),
@@ -213,7 +227,7 @@ class CanonicalTable:
                 colspan=int(entry.get("colspan", 1)),
                 text="" if is_blank else text,
                 is_blank=is_blank,
-                is_header=bool(entry.get("is_header", False)),
+                is_header=is_header,
             ))
         return cls.from_cells(cells, table_id=str(data.get("table_id", "")))
 
@@ -245,26 +259,44 @@ class CanonicalTable:
         return grid
 
     def to_html(self) -> str:
-        """Render canonical restricted HTML `<table>` markup."""
+        """Render canonical restricted HTML `<table>` markup preserving sparse gaps and empty rows."""
         by_row: dict[int, list[Cell]] = {}
-        for c in self.cells:
-            by_row.setdefault(c.row, []).append(c)
+        for cell in self.cells:
+            by_row.setdefault(cell.row, []).append(cell)
+        occupied: dict[int, set[int]] = {}
+        gap = '<td data-archiveocr-gap="1"></td>'
         lines = ["<table>"]
         for r in range(self.n_rows):
-            row_cells = sorted(by_row.get(r, []), key=lambda c: c.col)
             parts: list[str] = []
-            for c in row_cells:
+            col = 0
+            row_occupancy = occupied.setdefault(r, set())
+            for cell in by_row.get(r, []):
+                while col < cell.col or col in row_occupancy:
+                    if col not in row_occupancy:
+                        parts.append(gap)
+                    col += 1
                 attrs: list[str] = []
-                if c.rowspan > 1:
-                    attrs.append(f'rowspan="{c.rowspan}"')
-                if c.colspan > 1:
-                    attrs.append(f'colspan="{c.colspan}"')
+                if cell.rowspan > 1:
+                    attrs.append(f'rowspan="{cell.rowspan}"')
+                if cell.colspan > 1:
+                    attrs.append(f'colspan="{cell.colspan}"')
+                if col > cell.col:
+                    # An overlapping source anchor cannot be placed by the normal HTML cursor.
+                    attrs.append(f'data-archiveocr-col="{cell.col}"')
                 attr_str = (" " + " ".join(attrs)) if attrs else ""
-                tag = "th" if c.is_header else "td"
-                parts.append(f"<{tag}{attr_str}>{html_escape(c.text)}</{tag}>")
+                tag = "th" if cell.is_header else "td"
+                parts.append(f"<{tag}{attr_str}>{html_escape(cell.text)}</{tag}>")
+                for row in range(r, r + cell.rowspan):
+                    occupied.setdefault(row, set()).update(range(cell.col, cell.col + cell.colspan))
+                col = max(col, cell.col + cell.colspan)
+            if not parts and not row_occupancy:
+                parts.append(gap)
             lines.append("<tr>" + "".join(parts) + "</tr>")
         lines.append("</table>")
         return "\n".join(lines)
+
+
+MAX_HTML_CELL_SPAN = 64
 
 
 def _parse_span(raw: str | None) -> int:
@@ -276,14 +308,15 @@ def _parse_span(raw: str | None) -> int:
         return 1
     if val < 1:
         return 1
-    return min(val, 1000)
+    return min(val, MAX_HTML_CELL_SPAN)
 
 
 class _RestrictedTableHTMLParser(HTMLParser):
     """Deterministic parser for restricted HTML `<table>` output."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, trusted: bool = False) -> None:
         super().__init__(convert_charrefs=True)
+        self._trusted = bool(trusted)
         self.tables: list[CanonicalTable] = []
         self._table_depth = 0
         self._in_caption = 0
@@ -293,6 +326,8 @@ class _RestrictedTableHTMLParser(HTMLParser):
         self._cur_row_idx = 0
         self._cur_col_idx = 0
         self._cur_cell_tag = "td"
+        self._cur_cell_gap = False
+        self._cur_cell_anchor: str | None = None
         self._cur_cell_rs = 1
         self._cur_cell_cs = 1
         self._cur_cell_buf: list[str] = []
@@ -307,23 +342,27 @@ class _RestrictedTableHTMLParser(HTMLParser):
             self._cur_col_idx += 1
         r = self._cur_row_idx
         c = self._cur_col_idx
+        if self._cur_cell_anchor is not None:
+            try:
+                anchor = int(self._cur_cell_anchor)
+            except ValueError:
+                anchor = c
+            # Keep the override confined to an already occupied source slot.
+            if 0 <= anchor < c and (r, anchor) in self._occupied:
+                c = anchor
         rs = self._cur_cell_rs
         cs = self._cur_cell_cs
         text = normalize_cell_text("".join(self._cur_cell_buf))
         is_header = (self._cur_cell_tag == "th" or self._in_section == "thead")
-        self._cur_cells.append(Cell(
-            row=r,
-            col=c,
-            rowspan=rs,
-            colspan=cs,
-            text=text,
-            is_blank=(text == ""),
-            is_header=is_header,
-        ))
+        # A serialized gap advances the HTML cursor but is absent from the canonical grid.
+        if not (self._cur_cell_gap and not text and rs == cs == 1 and not is_header):
+            self._cur_cells.append(Cell(
+                row=r, col=c, rowspan=rs, colspan=cs, text=text, is_header=is_header,
+            ))
         for dr in range(rs):
             for dc in range(cs):
                 self._occupied.add((r + dr, c + dc))
-        self._cur_col_idx = c + cs
+        self._cur_col_idx = max(self._cur_col_idx, c + cs)
         self._in_cell = False
         self._cur_cell_buf = []
         self._row_has_cell = True
@@ -346,6 +385,7 @@ class _RestrictedTableHTMLParser(HTMLParser):
         self._occupied = set()
         self._cur_row_idx = 0
         self._cur_col_idx = 0
+        self._in_caption = 0
         self._in_section = "tbody"
         self._in_row = False
         self._in_cell = False
@@ -361,6 +401,7 @@ class _RestrictedTableHTMLParser(HTMLParser):
                 self._occupied = set()
                 self._cur_row_idx = 0
                 self._cur_col_idx = 0
+                self._in_caption = 0
                 self._in_section = "tbody"
             return
         if self._table_depth != 1:
@@ -389,6 +430,8 @@ class _RestrictedTableHTMLParser(HTMLParser):
                 self._finish_cell()
             self._in_cell = True
             self._cur_cell_tag = tag
+            self._cur_cell_gap = (attr_map.get("data-archiveocr-gap") == "1") if self._trusted else False
+            self._cur_cell_anchor = attr_map.get("data-archiveocr-col") if self._trusted else None
             self._cur_cell_rs = _parse_span(attr_map.get("rowspan"))
             self._cur_cell_cs = _parse_span(attr_map.get("colspan"))
             self._cur_cell_buf = []
@@ -438,9 +481,13 @@ class _RestrictedTableHTMLParser(HTMLParser):
             self._table_depth = 0
 
 
-def parse_html_tables(html_text: str) -> list[CanonicalTable]:
-    """Parse one or more HTML `<table>` blocks deterministically."""
-    parser = _RestrictedTableHTMLParser()
+def parse_html_tables(html_text: str, *, trusted: bool = False) -> list[CanonicalTable]:
+    """Parse one or more HTML `<table>` blocks deterministically.
+
+    Model predictions MUST use trusted=False (default), which ignores internal
+    data-archiveocr-* serialization attributes to prevent anchor-stacking exploits.
+    """
+    parser = _RestrictedTableHTMLParser(trusted=trusted)
     parser.feed(html_text)
     parser.close()
     return parser.tables
@@ -479,7 +526,7 @@ def _lcs_dp(weights: list[list[float]]) -> tuple[float, list[tuple[int, int]]]:
     return dp[n][m], pairs
 
 
-def _factored_2d_align(
+def _factored_2d_align_one_way(
     n_r: int,
     m_r: int,
     n_p: int,
@@ -487,11 +534,10 @@ def _factored_2d_align(
     pair_score,
     max_iters: int = 5,
 ) -> tuple[float, list[tuple[int, int]], list[tuple[int, int]]]:
-    """Factored 2D monotonic alignment (GriTS-style alternating LCS DP)."""
+    """One-way factored 2D monotonic alignment (GriTS-style alternating LCS DP)."""
     if n_r == 0 or m_r == 0 or n_p == 0 or m_p == 0:
         return 0.0, [], []
 
-    # Step 1: initial row-pair weights via per-row column LCS.
     w_row = [[0.0] * n_p for _ in range(n_r)]
     for r in range(n_r):
         for rp in range(n_p):
@@ -504,7 +550,6 @@ def _factored_2d_align(
     best_total = -1.0
 
     for _ in range(max_iters):
-        # Optimize columns given current row alignment.
         w_col = [[0.0] * m_p for _ in range(m_r)]
         for c in range(m_r):
             for cp in range(m_p):
@@ -514,7 +559,6 @@ def _factored_2d_align(
                 w_col[c][cp] = s
         total_c, new_col_pairs = _lcs_dp(w_col)
 
-        # Optimize rows given updated column alignment.
         w_row2 = [[0.0] * n_p for _ in range(n_r)]
         for r in range(n_r):
             for rp in range(n_p):
@@ -537,6 +581,24 @@ def _factored_2d_align(
             break
 
     return max(0.0, best_total), row_pairs, col_pairs
+
+
+def _factored_2d_align(
+    n_r: int,
+    m_r: int,
+    n_p: int,
+    m_p: int,
+    pair_score,
+    max_iters: int = 5,
+) -> tuple[float, list[tuple[int, int]], list[tuple[int, int]]]:
+    """Symmetric factored 2D monotonic alignment: evaluates both ref->pred and pred->ref."""
+    fwd_total, fwd_rp, fwd_cp = _factored_2d_align_one_way(n_r, m_r, n_p, m_p, pair_score, max_iters=max_iters)
+    rev_total, rev_rp, rev_cp = _factored_2d_align_one_way(
+        n_p, m_p, n_r, m_r, lambda rp, cp, r, c: pair_score(r, c, rp, cp), max_iters=max_iters,
+    )
+    if rev_total > fwd_total + 1e-12:
+        return rev_total, [(r, rp) for rp, r in rev_rp], [(c, cp) for cp, c in rev_cp]
+    return fwd_total, fwd_rp, fwd_cp
 
 
 def _relative_span_iou(
@@ -590,26 +652,31 @@ def grits_topology(ref: CanonicalTable, pred: CanonicalTable) -> float:
     return (2.0 * matched / denom) if denom > 0 else 1.0
 
 
-def extract_triples(table: CanonicalTable) -> Counter[tuple[str, str, str]]:
+def extract_triples(
+    table: CanonicalTable,
+    *,
+    header_end_override: int | None = None,
+) -> Counter[tuple[str, str, str]]:
     """Extract `(row_label, col_header, value)` triples for nonempty data cells.
 
-    Header rows are rows where `is_header=True` appears (defaulting to row 0 if
-    the table has >=2 rows and no explicit header row). Row label is column 0
-    occupancy text. Spanned headers/labels propagate via the occupancy grid.
+    Leading rows with column headings supply the header path. A leading row
+    with no explicit headings uses the legacy first-row convention. Row labels
+    in column zero and spanned headings propagate through the occupancy grid.
     """
     if table.n_rows < 2 or table.n_cols < 2:
         return Counter()
     grid = table.occupancy_grid()
-    explicit_header_rows = {c.row for c in table.cells if c.is_header and c.row < table.n_rows}
-    if explicit_header_rows:
-        # Take leading contiguous block of header rows.
-        header_end = 0
-        while header_end in explicit_header_rows:
-            header_end += 1
-        if header_end == 0:
-            header_end = 1
+    if header_end_override is not None:
+        header_end = max(1, min(header_end_override, table.n_rows))
     else:
-        header_end = 1
+        header_end = 0
+        for row in grid:
+            if any(cell is not None and not cell.is_blank and not cell.is_header for cell in row):
+                break
+            if not any(cell is not None and cell.is_header for cell in row[1:]):
+                break
+            header_end += 1
+        header_end = max(1, header_end)
 
     col_headers: list[str] = []
     for col in range(table.n_cols):
@@ -636,7 +703,8 @@ def extract_triples(table: CanonicalTable) -> Counter[tuple[str, str, str]]:
 def triple_metrics(ref: CanonicalTable, pred: CanonicalTable) -> dict[str, float]:
     """Compute multiset F1 / accuracy for `(row_label, col_header, value)` triples."""
     r_triples = extract_triples(ref)
-    p_triples = extract_triples(pred)
+    pred_hdr_override = 1 if not any(c.is_header for c in ref.cells) else None
+    p_triples = extract_triples(pred, header_end_override=pred_hdr_override)
     n_ref = sum(r_triples.values())
     n_pred = sum(p_triples.values())
     if n_ref == 0 and n_pred == 0:
@@ -760,20 +828,28 @@ def teds_score(ref: CanonicalTable, pred: CanonicalTable) -> float:
 
 def score_table(ref: CanonicalTable, pred: CanonicalTable) -> dict[str, Any]:
     """Score a single predicted CanonicalTable against a reference CanonicalTable."""
-    ref_anchors = ref.anchor_map()
-    pred_anchors = pred.anchor_map()
-    n_ref_nonempty = len(ref.nonempty_cells())
-    n_pred_nonempty = len(pred.nonempty_cells())
+    def text_by_anchor(cells: Sequence[Cell]) -> dict[tuple[int, int], list[str]]:
+        by_anchor: dict[tuple[int, int], list[str]] = {}
+        for cell in cells:
+            by_anchor.setdefault((cell.row, cell.col), []).append(cell.text)
+        return by_anchor
+
+    ref_cells = ref.nonempty_cells()
+    pred_cells = pred.nonempty_cells()
+    ref_anchors = text_by_anchor(ref_cells)
+    pred_anchors = text_by_anchor(pred_cells)
+    n_ref_nonempty = len(ref_cells)
+    n_pred_nonempty = len(pred_cells)
 
     def cell_nes_score(r: int, c: int, rp: int, cp: int) -> float:
-        rc = ref_anchors.get((r, c))
-        pc = pred_anchors.get((rp, cp))
-        if rc is None or pc is None:
+        a = ref_anchors.get((r, c))
+        b = pred_anchors.get((rp, cp))
+        if not a or not b:
             return 0.0
-        # Zero weight for blank-blank or blank-nonempty matches.
-        if rc.is_blank or pc.is_blank:
-            return 0.0
-        return nes(rc.text, pc.text)
+        if len(a) == len(b) == 1:
+            return nes(a[0], b[0])
+        # Pair readings in canonical cell order at anchors that contain multiple cells.
+        return _lcs_dp([[nes(x, y) for y in b] for x in a])[0]
 
     if n_ref_nonempty == 0 and n_pred_nonempty == 0:
         f1_cell = 1.0
@@ -795,22 +871,21 @@ def score_table(ref: CanonicalTable, pred: CanonicalTable) -> dict[str, Any]:
         f1_cell = (2.0 * matched_nes / denom) if denom > 0 else 1.0
         recall = matched_nes / n_ref_nonempty
 
-    # Exact numeric-cell accuracy over aligned nonempty numeric ref cells.
+    # Exact numeric-cell accuracy counts values at each aligned anchor regardless of order.
     row_map = dict(row_pairs)
     col_map = dict(col_pairs)
     num_total = 0
     num_exact = 0
-    for rc in ref.nonempty_cells():
-        if not is_numeric_cell(rc.text):
-            continue
-        num_total += 1
-        rp = row_map.get(rc.row)
-        cp = col_map.get(rc.col)
-        if rp is not None and cp is not None:
-            pc = pred_anchors.get((rp, cp))
-            if pc is not None and not pc.is_blank and pc.text == rc.text:
-                num_exact += 1
+    for (r, c), texts in ref_anchors.items():
+        numeric = Counter(text for text in texts if is_numeric_cell(text))
+        num_total += sum(numeric.values())
+        if numeric and r in row_map and c in col_map:
+            predicted = Counter(pred_anchors.get((row_map[r], col_map[c]), ()))
+            num_exact += sum((numeric & predicted).values())
+    num_pred_total = sum(1 for c in pred_cells if is_numeric_cell(c.text))
     num_acc = (num_exact / num_total) if num_total > 0 else None
+    num_prec = (num_exact / num_pred_total) if num_pred_total > 0 else None
+    num_f1 = (2.0 * num_exact / (num_total + num_pred_total)) if (num_total + num_pred_total) > 0 else None
 
     triples = triple_metrics(ref, pred)
     topo = grits_topology(ref, pred)
@@ -825,6 +900,10 @@ def score_table(ref: CanonicalTable, pred: CanonicalTable) -> dict[str, Any]:
         "nonempty_cell_recall": recall,
         "exact_numeric_cell_accuracy": num_acc,
         "n_ref_numeric": num_total,
+        "n_ref_numeric_exact": num_exact,
+        "n_pred_numeric": num_pred_total,
+        "numeric_precision": num_prec,
+        "numeric_f1": num_f1,
         "grits_topology": topo,
         "teds": teds,
         "triple_f1": triples["triple_f1"],
@@ -859,6 +938,8 @@ def score_tables(
             "teds": 1.0,
             "triple_f1": 1.0,
             "exact_numeric_cell_accuracy": None,
+            "n_ref_numeric": 0,
+            "n_ref_numeric_exact": 0,
             "n_ref_tables": 0,
             "n_pred_tables": 0,
             "table_pairs": [],
@@ -883,9 +964,14 @@ def score_tables(
         for j, pt in enumerate(pred_tables):
             r = score_table(rt, pt)
             pair_results[(i, j)] = r
-            w_mat[i][j] = r["matched_nes_sum"]
+            w = r["matched_nes_sum"]
+            if w <= 1e-12 and not rt.nonempty_cells() and not pt.nonempty_cells():
+                # Topology tie-breaker so identical all-blank tables pair cleanly in multi-table pages.
+                w = 1e-6 * max(0.0, float(r["grits_topology"]))
+            w_mat[i][j] = w
 
-    matched_nes, table_pairs = _lcs_dp(w_mat)
+    _matched_w, table_pairs = _lcs_dp(w_mat)
+    matched_nes = sum(pair_results[p]["matched_nes_sum"] for p in table_pairs)
     denom = total_ref_ne + total_pred_ne
     f1_cell = (2.0 * matched_nes / denom) if denom > 0 else 1.0
     recall = (matched_nes / total_ref_ne) if total_ref_ne > 0 else (1.0 if total_pred_ne == 0 else 0.0)
@@ -895,29 +981,46 @@ def score_tables(
     topo = (sum(pair_results[p]["grits_topology"] for p in table_pairs) / max(n_ref, n_pred)) if n_pairs else 0.0
     teds = (sum(pair_results[p]["teds"] for p in table_pairs) / max(n_ref, n_pred)) if n_pairs else 0.0
 
-    # Pool triple counts across page.
-    r_tr = Counter()
-    p_tr = Counter()
-    for t in ref_tables:
-        r_tr.update(extract_triples(t))
-    for t in pred_tables:
-        p_tr.update(extract_triples(t))
-    t_match = sum((r_tr & p_tr).values())
-    t_denom = sum(r_tr.values()) + sum(p_tr.values())
+    # Score triples strictly within aligned table pairs so cross-table swaps cannot earn credit,
+    # and apply legacy header_end_override per aligned table pair (never page-wide).
+    t_match = 0
+    t_ref_total = 0
+    t_pred_total = 0
+    matched_ref_idx = {p[0] for p in table_pairs}
+    matched_pred_idx = {p[1] for p in table_pairs}
+    for i, j in table_pairs:
+        rt = ref_tables[i]
+        pt = pred_tables[j]
+        rt_no_headers = not any(c.is_header for c in rt.cells)
+        r_tr = extract_triples(rt)
+        p_tr = extract_triples(pt, header_end_override=(1 if rt_no_headers else None))
+        t_match += sum((r_tr & p_tr).values())
+        t_ref_total += sum(r_tr.values())
+        t_pred_total += sum(p_tr.values())
+    for i, rt in enumerate(ref_tables):
+        if i not in matched_ref_idx:
+            t_ref_total += sum(extract_triples(rt).values())
+    for j, pt in enumerate(pred_tables):
+        if j not in matched_pred_idx:
+            t_pred_total += sum(extract_triples(pt).values())
+    t_denom = t_ref_total + t_pred_total
     triple_f1 = (2.0 * t_match / t_denom) if t_denom > 0 else 1.0
 
     num_total = 0
     num_exact = 0
+    num_pred_total = sum(1 for t in pred_tables for c in t.nonempty_cells() if is_numeric_cell(c.text))
     for i, j in table_pairs:
         pr = pair_results[(i, j)]
         nt = pr["n_ref_numeric"]
-        if nt > 0 and pr["exact_numeric_cell_accuracy"] is not None:
+        if nt > 0:
             num_total += nt
-            num_exact += round(pr["exact_numeric_cell_accuracy"] * nt)
+            num_exact += int(pr["n_ref_numeric_exact"])
     for i, rt in enumerate(ref_tables):
-        if i not in {p[0] for p in table_pairs}:
+        if i not in matched_ref_idx:
             num_total += sum(1 for c in rt.nonempty_cells() if is_numeric_cell(c.text))
     num_acc = (num_exact / num_total) if num_total > 0 else None
+    num_prec = (num_exact / num_pred_total) if num_pred_total > 0 else None
+    num_f1 = (2.0 * num_exact / (num_total + num_pred_total)) if (num_total + num_pred_total) > 0 else None
 
     return {
         "scorer_version": TABLE_SCORER_VERSION,
@@ -928,6 +1031,10 @@ def score_tables(
         "nonempty_cell_recall": recall,
         "exact_numeric_cell_accuracy": num_acc,
         "n_ref_numeric": num_total,
+        "n_ref_numeric_exact": num_exact,
+        "n_pred_numeric": num_pred_total,
+        "numeric_precision": num_prec,
+        "numeric_f1": num_f1,
         "grits_topology": topo,
         "teds": teds,
         "triple_f1": triple_f1,
@@ -940,6 +1047,8 @@ def score_tables(
 def score_html_against_json(
     ref_json: Mapping[str, Any] | Sequence[Mapping[str, Any]],
     pred_html: str,
+    *,
+    trusted: bool = False,
 ) -> dict[str, Any]:
     """Score model HTML output against canonical Cell-JSON ground truth."""
     if isinstance(ref_json, Mapping):
@@ -949,7 +1058,7 @@ def score_html_against_json(
             ref_tables = [CanonicalTable.from_json(ref_json)]
     else:
         ref_tables = [CanonicalTable.from_json(t) for t in ref_json]
-    pred_tables = parse_html_tables(pred_html)
+    pred_tables = parse_html_tables(pred_html, trusted=trusted)
     return score_tables(ref_tables, pred_tables)
 
 

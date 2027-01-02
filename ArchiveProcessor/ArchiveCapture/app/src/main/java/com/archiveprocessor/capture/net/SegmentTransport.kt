@@ -1,0 +1,32 @@
+package com.archiveprocessor.capture.net
+
+/**
+ * The photo and control requests issued by the durable phone queue. MacClient, UsbAccessoryTransport
+ * and DriveRelayTransport deliver the same operations to the Mac through their respective connections.
+ *
+ * Contract every implementation MUST uphold (the "never lose a photo" invariant): [postPhoto]
+ * returns `true` ONLY once the Mac holds the bytes durably (idempotent on `(group, seq)`), so the
+ * queue marks an item UPLOADED — and drops the phone's only copy — solely on a confirmed `true`.
+ */
+interface SegmentTransport {
+    /** Deliver one page's JPEG with its grouping + minimal-tag metadata. `true` = durably received. */
+    fun postPhoto(
+        jpeg: ByteArray, group: String, seq: Int, type: String,
+        quality: String?, year: Int?, month: Int?, device: String,
+        replaces: String? = null
+    ): Boolean
+
+    /** Signal that a document segment is complete and carry its tags (no image bytes). Idempotent.
+     *  [seqs] = comma-joined page sequence numbers snapshotted at End-segment (SPEC A5). */
+    fun segmentComplete(group: String, quality: String?, year: Int?, month: Int?, seqs: String? = null): Boolean
+
+    /** Report how many photos are still un-sent on the phone (a heartbeat), so the Mac can tell the
+     *  operator "the phone still has N photos to send" at Finish. Best-effort. */
+    fun reportStatus(status: PhoneQueueStatus): Boolean = true
+
+    /** Signal the capture session is finished (flush any still-open segment on the Mac). */
+    fun sessionComplete(): Boolean
+
+    /** Best-effort notice that the phone is re-pairing, so the Mac can re-show its pairing QR. */
+    fun sessionDisconnect(): Boolean
+}

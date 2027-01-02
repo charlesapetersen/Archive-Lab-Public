@@ -1,0 +1,261 @@
+name: ArchiveProcessor
+options:
+  bundleIdPrefix: com.archivelabapp
+  deploymentTarget:
+    macOS: "14.0"
+  xcodeVersion: "16"
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ARCHIVE_GIT_SHA: "dev"
+    ATLAS_CATALOG_SIGNING_PUBLIC_KEY: ""
+    ENABLE_HARDENED_RUNTIME: YES
+    # Certificate-based signing, NOT ad-hoc ("-") — see the long note in
+    # ArchiveReader/macOS/project.yml. Short version: an ad-hoc designated requirement is pinned to the
+    # CDHASH, so every rebuild invalidates every TCC grant and macOS re-prompts forever; a cert pins it
+    # to the CERT, which is stable.
+    # NOTE: unlike Reader/Notes, this target declares NO debug-only entitlement. The
+    # `entitlements.properties` map below is shared by every config, so putting get-task-allow or
+    # disable-library-validation there would weaken Release. Xcode injects get-task-allow into Debug on its
+    # own; the target config below suppresses that base-entitlement injection in Release (W28.cert-fu2).
+    # Self-signed, local-only, never notarized. Create it with ops/setup-signing-cert.sh.
+    CODE_SIGN_IDENTITY: "Archive Suite Dev"
+    CODE_SIGN_STYLE: Manual
+
+packages:
+  ArchiveCore:
+    path: ../../packages/ArchiveCore
+  # Vision OCR's engine (W42.int-s1); the Processor reads every page through its PageReader protocol (W42.int-s2).
+  VisionOCRKit:
+    path: ../../packages/VisionOCRKit
+  # The Processor's pure logic, tested by ArchiveProcessorTests without launching the app (W49.proc-unit-test-target).
+  ProcessorCore:
+    path: ../ProcessorCore
+
+targets:
+  ArchiveProcessor:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/ArchiveProcessor
+        excludes: [LocalModels/LocalModelWorker.py, LocalModels/CoreMLXModelFiles.json, LocalModels/RuntimeLocks, ThirdParty]
+      # The app-managed models' worker; only LocalModelSupervisor starts it (scripts/check-local-model-seam.sh).
+      - path: Sources/ArchiveProcessor/LocalModels/LocalModelWorker.py
+        buildPhase: resources
+      - path: Sources/ArchiveProcessor/LocalModels/CoreMLXModelFiles.json
+        buildPhase: resources
+      - path: Sources/ArchiveProcessor/LocalModels/RuntimeLocks
+        type: folder
+        buildPhase: resources
+      - path: Sources/ArchiveProcessor/ThirdParty
+        type: folder
+        buildPhase: resources
+      - path: ../../packages/UITestSupport/App   # W40.e9 appearance seam, W40.e13 transient recorder (DEBUG)
+      - path: ../../packages/UITestSupport/Shared   # W40.e13 transient analysis, also in the UI suite
+      # The segmentation figures, bundled straight from the bench's file (no copy), so a bench re-run reaches the
+      # app on its next build (W36.seg-opt-engine). Loaded as Bundle.main "options.json".
+      - path: ../segbench-results/options.json
+        buildPhase: resources
+      # Which OCR model reads which kind of page best, under the model picker (W41.app-ocr-hierarchy).
+      - path: ../segbench-results/ocr-page-guidance.json
+        buildPhase: resources
+      # The page-kind classifier's weights, which preselect each page's reader (W41.app-page-kind).
+      - path: ../segbench-results/kind-classifier-model.json
+        buildPhase: resources
+      # The settings rule table and the reading pair matrix the settings solver picks from (W46.settings-solver): the
+      # app's copy, only the rows the Processor can run (owner, 2026-11-24, W49.proc-pipeline-prune-ok 3).
+      - path: ../segbench-results/settings-routes-app.json
+        buildPhase: resources
+      - path: ../segbench-results/ocr-pair-matrix.json
+        buildPhase: resources
+    dependencies:
+      - package: ArchiveCore
+        product: ArchiveCore
+      - package: ArchiveCore
+        product: ArchiveCoreUI
+      - package: VisionOCRKit
+        product: VisionOCRKit
+      - package: ProcessorCore
+      - sdk: AppIntents.framework
+      - sdk: IOKit.framework
+      - sdk: CoreFoundation.framework
+      - sdk: Security.framework
+    # The pinned static PDFium the Improve OCR writer links (W44.reocr-processor; owner, 2026-11-12). The script checks
+    # the installed copy's SHA-256 and installs it from the machine's cached zip when missing; it never downloads.
+    # Static because a separate dylib cannot pass library validation under the suite's self-signed certificate.
+    preBuildScripts:
+      - name: PDFium (pinned static build)
+        script: '"$PROJECT_DIR/../scripts/bootstrap-pdfium.sh"'
+        basedOnDependencyAnalysis: false
+      - name: libusb (pinned static build)
+        script: '"$PROJECT_DIR/../scripts/bootstrap-libusb.sh"'
+        basedOnDependencyAnalysis: false
+    # Before Xcode signs the outer app: relocate the compression tools, then sign their changed Mach-O files.
+    postBuildScripts:
+      - name: Bundle libusb license
+        script: |
+          dst="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/ThirdParty/libusb"
+          mkdir -p "$dst"
+          cp "$PROJECT_DIR/Vendor/libusb/COPYING" "$dst/COPYING"
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ThirdParty/libusb/COPYING
+      - name: Bundle searchable PDF compression (Release)
+        script: 'python3 "$PROJECT_DIR/../scripts/bundle-compression-tools.py"'
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/jbig2
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/qpdf
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ThirdParty/compression
+      # VisionOCRKit's recognition helper (Recogniser.helperPath): compiled once per source/arch into
+      # $OBJROOT, then copied and signed with the app's identity on every build (W52.proc-pdf-helper-bundle).
+      - name: Bundle recognition helper
+        script: 'python3 "$PROJECT_DIR/../scripts/bundle-recognise-helper.py"'
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/visionocr-recognise
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.archivelabapp.processor
+        INFOPLIST_FILE: Sources/ArchiveProcessor/Info.plist
+        COREML_CODEGEN_LANGUAGE: None
+        SWIFT_VERSION: "6.0"
+        SWIFT_INCLUDE_PATHS: "$(PROJECT_DIR)/PDFium"
+        HEADER_SEARCH_PATHS: ["$(inherited)", "$(PROJECT_DIR)/Vendor/libusb/include"]
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/ArchiveProcessor/ArchiveProcessor-Bridging-Header.h
+        # FoundationModels (the macOS 27 on-device reader, OnDeviceModelClient) is weak, so the app still launches on
+        # macOS 14-26, where the reader says it needs macOS 27.
+        OTHER_LDFLAGS: ["$(inherited)", "$(PROJECT_DIR)/Vendor/pdfium/lib/libpdfium.a", "$(PROJECT_DIR)/Vendor/libusb/lib/libusb.a", "-weak_framework", "FoundationModels"]
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      configs:
+        Debug:
+          # Xcode 16 otherwise puts the app body in ArchiveProcessor.debug.dylib. The suite's local
+          # self-signed certificate has no Team ID, so hardened-runtime library validation rejects that
+          # dylib at launch even though both files use the same identity (W28.cert-fu2). Processor has no
+          # app-hosted XCTest target (ArchiveProcessorTests is not hosted) and no SwiftUI previews, so keep
+          # the ordinary executable layout in Debug instead of weakening library validation.
+          ENABLE_DEBUG_DYLIB: NO
+        Release:
+          ARCHS: arm64
+          # Measured on the signed product: Xcode injected get-task-allow even though the shared entitlement
+          # map never declared it. Keep the explicit network/file entitlements below, but refuse Xcode's
+          # debugger base entitlement in the distributed build. Hardened runtime remains enabled above.
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+    entitlements:
+      path: Sources/ArchiveProcessor/ArchiveProcessor.entitlements
+      properties:
+        com.apple.security.network.client: true
+        com.apple.security.files.user-selected.read-write: true
+        com.apple.security.files.bookmarks.app-scope: true
+
+  # Unit tests of ProcessorCore (W49.proc-unit-test-target). Deliberately NOT app-hosted: it depends on the package,
+  # not the app, so no TEST_HOST, and the app keeps ENABLE_DEBUG_DYLIB: NO with no debug entitlement. New non-UI
+  # tests go here rather than into a new `#if DEBUG` driver; run them with the ArchiveProcessorUnit scheme.
+  ArchiveProcessorTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/Shared
+      - path: Tests/ArchiveProcessorTests
+        excludes: [Fixtures]
+      - path: Sources/ArchiveProcessor/Capture/CaptureTrash.swift
+      - path: Sources/ArchiveProcessor/Models/ProcessingQueueStore.swift
+      - path: Sources/ArchiveProcessor/Models/ProcessorScratch.swift
+      - path: Sources/ArchiveProcessor/Models/ProcessorLog.swift
+      - path: Sources/ArchiveProcessor/Models/StageMetrics.swift
+      - path: Sources/ArchiveProcessor/OCR/PDFToImageConverter.swift
+      - path: Sources/ArchiveProcessor/OCR/ImageEncoding.swift
+      - path: Sources/ArchiveProcessor/OCR/IndraTinyOCR.swift
+      - path: Sources/ArchiveProcessor/OCR/BoxFolderDetector.swift
+      - path: Sources/ArchiveProcessor/OCR/ResumeStageSkips.swift
+      - path: Sources/ArchiveProcessor/OCR/ContainerDetectionInputs.swift
+      - path: Sources/ArchiveProcessor/OCR/OCRLocalFallback.swift
+      - path: Sources/ArchiveProcessor/Settings/SettingsAdvisorIntake.swift
+      - path: Sources/ArchiveProcessor/Settings/AtlasCatalogUpdater.swift
+      - path: Sources/ArchiveProcessor/Settings/ScannedPDFSettings.swift
+      - path: Sources/ArchiveProcessor/OCR/ScannedPDF/ScannedPDFEngine.swift
+      - path: Sources/ArchiveProcessor/OCR/ScannedPDF/ScannedPDFProcessor.swift
+      - path: Sources/ArchiveProcessor/OCR/ScannedPDF/ProcessorQuitCoordinator.swift
+      - path: Sources/ArchiveProcessor/OCR/ScannedPDF/ScannedPDFSpreads.swift
+      - path: Sources/ArchiveProcessor/OCR/ScannedPDF/ScannedPDFCheckpoint.swift
+      - path: Sources/ArchiveProcessor/Views/ScannedPDF/ScannedPDFPromptSlot.swift
+      - path: Sources/ArchiveProcessor/Models/DefaultsKeys.swift
+      - path: Sources/ArchiveProcessor/Models/ThrowawayDefaults.swift
+      - path: Sources/ArchiveProcessor/Views/ProcessingStageMeter.swift
+      - path: Sources/ArchiveProcessor/Views/ReviewWindowPresenter.swift
+      - path: Sources/ArchiveProcessor/Views/ArchiveThumbnail.swift
+      - path: Sources/ArchiveProcessor/Views/ZoomableImageView.swift
+      - path: Sources/ArchiveProcessor/Views/OCRRetrySelection.swift
+      - path: Sources/ArchiveProcessor/Views/ProcessFilesStopPolicy.swift
+      - path: ../ProcessorCore/Tests/ProcessorCoreTests
+      - path: Tests/ArchiveProcessorTests/Fixtures
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: ProcessorCore
+      - sdk: AppIntents.framework
+      - package: ArchiveCore
+        product: ArchiveCore
+      - package: VisionOCRKit
+        product: VisionOCRKit
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.archivelabapp.processor.tests
+
+  ArchiveProcessorUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - Tests/ArchiveProcessorUITests
+      - Tests/Shared
+      - path: ../scripts/fake_messages_codex.sh
+        buildPhase: resources
+      - path: ../scripts/localagent-fake-cli.sh
+        buildPhase: resources
+      - path: ../../packages/UITestSupport/Runner   # W40.e9 layout guard, shared by every UI suite
+      - path: ../../packages/UITestSupport/Shared   # W40.e13 transient analysis, shared with the app
+    dependencies:
+      - target: ArchiveProcessor
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.archivelabapp.processor.uitests
+        TEST_TARGET_NAME: ArchiveProcessor
+        # The disposable VM has neither the host development certificate nor credentials. The runner
+        # must load its XCTest plug-in without hardened-runtime library validation.
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGNING_REQUIRED: NO
+        ENABLE_HARDENED_RUNTIME: NO
+
+schemes:
+  # The unit tests alone: builds ProcessorCore and the test bundle, never the app or the UI-test runner.
+  ArchiveProcessorUnit:
+    build:
+      targets:
+        ArchiveProcessorTests: [test]
+    test:
+      config: Debug
+      targets:
+        - ArchiveProcessorTests
+
+  ArchiveProcessor:
+    build:
+      targets:
+        ArchiveProcessor: all
+        ArchiveProcessorTests: [test]
+        ArchiveProcessorUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - ArchiveProcessorTests
+        - ArchiveProcessorUITests
